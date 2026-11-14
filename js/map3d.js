@@ -17,18 +17,15 @@
      carry real weight against the ground or 277 of them read as one grey
      mass, which is exactly what the first build did. */
   const COLOUR = {
-    ground:   '#070a08',
-    building: '#cfd8d0',   /* the piece: bone, not grey */
-    shade:    '#8c9a91',   /* its shaded side, at ground level */
-    roof:     '#eef2ee',   /* the lit roofline */
-    named:    '#e4e9e4',   /* buildings RIT has actually named */
-    hot:      '#00ff66',
-    tunnel:   '#ff2a4b',
-    label:    '#f4f6f4'
-
-    
+    ground:   '#040604',
+    building: '#2b332d',   /* dark slate-grey block */
+    shade:    '#1a1f1b',
+    roof:     '#3a443c',
+    named:    '#343d36',   /* named buildings a touch lighter */
+    hot:      '#00b84d',   /* the green, dimmed */
+    tunnel:   '#b8223a',
+    label:    '#9aa89d'
   };
-  
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -154,70 +151,39 @@
 
     /* The block. A single flat fill - the Monopoly house is readable
        because of its silhouette, not its material. */
-        /* Initials floating above each block. Derived from the name, so
-       "Gleason Hall" reads "GH" and an unnamed structure gets nothing. */
-    const initialsOf = (name) => {
-      if (!name) return '';
-      return name
-        .replace(/[^A-Za-z0-9\s]/g, '')
-        .split(/\s+/)
-        .filter(w => w && !/^(of|the|and|at|de)$/i.test(w))
-        .map(w => w[0].toUpperCase())
-        .join('')
-        .slice(0, 4);
-    };
-
-    const labelled = {
-      type: 'FeatureCollection',
-      features: geojson.features
-        .filter(f => f.properties && f.properties.name)
-        .map(f => ({
-          type: 'Feature',
-          id: f.id,
-          properties: {
-            initials: initialsOf(f.properties.name),
-            height: f.properties.height || 0
-          },
-          geometry: {
-            type: 'Point',
-            coordinates: turf_centroid(f.geometry)
-          }
-        }))
-    };
-
-    scrub(['rit-building-initials'], ['rit-building-initials-src']);
-    map.addSource('rit-building-initials-src', { type: 'geojson', data: labelled });
-
     map.addLayer({
-      id: 'rit-building-initials',
-      type: 'symbol',
-      source: 'rit-building-initials-src',
-      layout: {
-        'text-field': ['get', 'initials'],
-        'text-font': ['Noto Sans Bold'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9, 17, 14],
-        'text-allow-overlap': false,
-        'text-ignore-placement': false,
-        'text-offset': [0, 0],
-        visibility: 'visible'
-      },
+      id: 'rit-buildings-3d',
+      type: 'fill-extrusion',
+      source: 'rit-buildings',
       paint: {
-        'text-color': isDay ? '#2a322c' : '#f4f6f4',
-        'text-halo-color': isDay ? '#e4e8e4' : '#070a08',
-        'text-halo-width': 1.5
+        /* The board inverts with the field: bone pieces on near-black at
+           night, black pieces on paper by day. Either way the silhouette
+           is what you read, which is the whole idea of the toy. */
+        'fill-extrusion-color': [
+          'case',
+          ['boolean', ['feature-state', 'hover'], false],
+            (isDay ? '#0d7a3a' : '#00b84d'),
+          ['!=', ['get', 'name'], ''],
+            (isDay ? '#0b0f0c' : '#343d36'),
+          (isDay ? '#2a322c' : '#2b332d')
+        ],
+        'fill-extrusion-height': [
+          'interpolate', ['linear'], ['zoom'],
+          /* Flat at altitude, full height once you are down among them:
+             the blocks grow as you land, which is the arrival. */
+          13, 0,
+          15.6, ['get', 'height']
+        ],
+        'fill-extrusion-base': 0,
+        'fill-extrusion-opacity': 1,
+        /* The one shading we keep: it darkens each block toward its base,
+           which is what makes a flat fill read as a solid rather than a
+           sticker. */
+        'fill-extrusion-vertical-gradient': true
       }
     });
-    
-      /* Average of a polygon's outer ring: good enough to park a label. */
-  function turf_centroid(geom) {
-    const ring = geom.type === 'MultiPolygon' ? geom.coordinates[0][0] : geom.coordinates[0];
-    let x = 0, y = 0;
-    const n = ring.length - 1;
-    for (let i = 0; i < n; i++) { x += ring[i][0]; y += ring[i][1]; }
-    return [x / n, y / n];
-    }
-    
-  wireHover();
+
+    wireHover();
   }
 
   /* ── Hover ────────────────────────────────────────────────────── */
@@ -976,7 +942,8 @@
     /* Day ground: the land fills take the sage-grey field, so the
        positron base no longer shows through as near-white. */
     if (l.type === 'fill' && /landuse|landcover|park|wood|grass|pitch|sand|land/.test(l.id)) {
-      map.setPaintProperty(l.id, 'fill-color', isDay ? '#9cb890' : '#0d110e');
+            map.setPaintProperty('background', 'background-color',
+                           isDay ? '#cdd3cb' : '#040604');
       map.setPaintProperty(l.id, 'fill-opacity', isDay ? 0.6 : 0.14);
     }
 
