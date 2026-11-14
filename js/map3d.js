@@ -25,7 +25,10 @@
     hot:      '#00ff66',
     tunnel:   '#ff2a4b',
     label:    '#f4f6f4'
+
+    
   };
+  
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -151,41 +154,70 @@
 
     /* The block. A single flat fill - the Monopoly house is readable
        because of its silhouette, not its material. */
+        /* Initials floating above each block. Derived from the name, so
+       "Gleason Hall" reads "GH" and an unnamed structure gets nothing. */
+    const initialsOf = (name) => {
+      if (!name) return '';
+      return name
+        .replace(/[^A-Za-z0-9\s]/g, '')
+        .split(/\s+/)
+        .filter(w => w && !/^(of|the|and|at|de)$/i.test(w))
+        .map(w => w[0].toUpperCase())
+        .join('')
+        .slice(0, 4);
+    };
+
+    const labelled = {
+      type: 'FeatureCollection',
+      features: geojson.features
+        .filter(f => f.properties && f.properties.name)
+        .map(f => ({
+          type: 'Feature',
+          id: f.id,
+          properties: {
+            initials: initialsOf(f.properties.name),
+            height: f.properties.height || 0
+          },
+          geometry: {
+            type: 'Point',
+            coordinates: turf_centroid(f.geometry)
+          }
+        }))
+    };
+
+    scrub(['rit-building-initials'], ['rit-building-initials-src']);
+    map.addSource('rit-building-initials-src', { type: 'geojson', data: labelled });
+
     map.addLayer({
-      id: 'rit-buildings-3d',
-      type: 'fill-extrusion',
-      source: 'rit-buildings',
+      id: 'rit-building-initials',
+      type: 'symbol',
+      source: 'rit-building-initials-src',
+      layout: {
+        'text-field': ['get', 'initials'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9, 17, 14],
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+        'text-offset': [0, 0],
+        visibility: 'visible'
+      },
       paint: {
-        /* The board inverts with the field: bone pieces on near-black at
-           night, black pieces on paper by day. Either way the silhouette
-           is what you read, which is the whole idea of the toy. */
-        'fill-extrusion-color': [
-          'case',
-          ['boolean', ['feature-state', 'hover'], false],
-            (isDay ? '#0d7a3a' : COLOUR.hot),
-          /* A named building is one RIT uses; give it the stronger face so
-             the campus proper stands out from its sheds and garages. */
-          ['!=', ['get', 'name'], ''],
-            (isDay ? '#0b0f0c' : COLOUR.named),
-          (isDay ? '#2a322c' : COLOUR.building)
-        ],
-        'fill-extrusion-height': [
-          'interpolate', ['linear'], ['zoom'],
-          /* Flat at altitude, full height once you are down among them:
-             the blocks grow as you land, which is the arrival. */
-          13, 0,
-          15.6, ['get', 'height']
-        ],
-        'fill-extrusion-base': 0,
-        'fill-extrusion-opacity': 1,
-        /* The one shading we keep: it darkens each block toward its base,
-           which is what makes a flat fill read as a solid rather than a
-           sticker. */
-        'fill-extrusion-vertical-gradient': true
+        'text-color': isDay ? '#2a322c' : '#f4f6f4',
+        'text-halo-color': isDay ? '#e4e8e4' : '#070a08',
+        'text-halo-width': 1.5
       }
     });
-
-    wireHover();
+    
+      /* Average of a polygon's outer ring: good enough to park a label. */
+  function turf_centroid(geom) {
+    const ring = geom.type === 'MultiPolygon' ? geom.coordinates[0][0] : geom.coordinates[0];
+    let x = 0, y = 0;
+    const n = ring.length - 1;
+    for (let i = 0; i < n; i++) { x += ring[i][0]; y += ring[i][1]; }
+    return [x / n, y / n];
+    }
+    
+  wireHover();
   }
 
   /* ── Hover ────────────────────────────────────────────────────── */
@@ -765,9 +797,9 @@
         paint: {
           /* The halo is whatever the route is not, so the line stays
              legible crossing a black roof or a white one. */
-          'line-color': isDay ? '#ffffff' : '#04120a',
+          'line-color': isDay ? '#ecefea' : '#04120a',
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 18, 16],
-          'line-opacity': isDay ? 0.85 : 0.55
+          'line-opacity': isDay ? 0.7 : 0.55
         }
       });
 
@@ -779,7 +811,7 @@
         paint: {
           /* Neon green vanishes on paper; the day route takes the deeper
              green that the day chrome already uses. */
-          'line-color': isDay ? '#0d7a3a' : COLOUR.hot,
+          'line-color': isDay ? '#3f6b4c' : COLOUR.hot,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 18, 8]
         }
       });
@@ -934,34 +966,35 @@
      taking things away: a board has a field, a few roads and the pieces,
      and nothing else competing with them. Runs again after a style swap. */
   function flattenBasemap() {
-    map.getStyle().layers.forEach(l => {
-      if (l.type === 'fill-extrusion') {
-        /* The base style ships its own buildings; ours replace them. */
-        map.setLayoutProperty(l.id, 'visibility', 'none');
-        return;
-      }
-      if (l.type === 'fill' && /landuse|landcover|park|wood|grass|pitch|sand/.test(l.id)) {
-        map.setPaintProperty(l.id, 'fill-opacity', 0.14);
-      }
-      /* Roads stay, but as faint grooves in the board, not as a network
-         that outshines the buildings. */
-      if (l.type === 'line' && /road|street|highway|transport|bridge/.test(l.id)) {
-        map.setPaintProperty(l.id, 'line-opacity', 0.3);
-      }
-      /* Place labels for other towns are noise at campus scale. */
-      if (l.type === 'symbol' && /place|country|state|continent/.test(l.id)) {
-        map.setLayoutProperty(l.id, 'visibility', 'none');
-      }
-    });
-
-    /* Give the board its own field so the pieces have something to sit
-       on: near-black at night, paper at midday. */
-    if (map.getLayer('background')) {
-      map.setPaintProperty('background', 'background-color',
-                           isDay ? '#e9ede9' : COLOUR.ground);
+  map.getStyle().layers.forEach(l => {
+    if (l.type === 'fill-extrusion') {
+      /* The base style ships its own buildings; ours replace them. */
+      map.setLayoutProperty(l.id, 'visibility', 'none');
+      return;
     }
-  }
 
+    /* Day ground: the land fills take the sage-grey field, so the
+       positron base no longer shows through as near-white. */
+    if (l.type === 'fill' && /landuse|landcover|park|wood|grass|pitch|sand|land/.test(l.id)) {
+      map.setPaintProperty(l.id, 'fill-color', isDay ? '#9cb890' : '#0d110e');
+      map.setPaintProperty(l.id, 'fill-opacity', isDay ? 0.6 : 0.14);
+    }
+
+    if (l.type === 'line' && /road|street|highway|transport|bridge/.test(l.id)) {
+      map.setPaintProperty(l.id, 'line-opacity', isDay ? 0.45 : 0.3);
+    }
+
+    /* Place labels for other towns are noise at campus scale. */
+    if (l.type === 'symbol' && /place|country|state|continent/.test(l.id)) {
+      map.setLayoutProperty(l.id, 'visibility', 'none');
+    }
+
+    /* The field itself. */
+    if (l.type === 'background') {
+      map.setPaintProperty(l.id, 'background-color', isDay ? '#cdd3cb' : COLOUR.ground);
+    }
+  });
+}
   map.on('load', async () => {
     progress('Reading the campus');
     flattenBasemap();
