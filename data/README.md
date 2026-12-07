@@ -12,9 +12,10 @@ before you redistribute any of them, and before you trust any of them.
 **Fetched:** 2026-10-29
 
 Polygons, heights and names for every building in a box around the Henrietta
-campus. Heights come from `height` where a surveyor recorded one, otherwise
-from `building:levels × 3.6 m`, otherwise a 7 m default so the block still
-reads as a block.
+campus. The Mapbox 3D view uses the footprints and recorded heights to draw
+building extrusions and places campus labels at each footprint center. Heights
+come from `height` where a surveyor recorded one, otherwise from
+`building:levels × 3.6 m`, otherwise a 7 m default.
 
 The ODbL is **share-alike for the data**. If you publish a modified version of
 these footprints, the derived database must also be ODbL. That obligation
@@ -75,9 +76,9 @@ python3 tools/check_campus_life.py
 
 ## `assets/map-*.jpg` — map captures
 
-Screenshots of this project's own map, which is rendered from OpenStreetMap
-data over OpenFreeMap tiles. Treat them as OSM-derived: credit OpenStreetMap
-contributors if you reuse them.
+Screenshots from an earlier version of this project's map, rendered with
+OpenStreetMap data and OpenFreeMap tiles. Treat them as OSM-derived: credit
+OpenStreetMap contributors if you reuse them.
 
 ---
 

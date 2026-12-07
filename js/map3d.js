@@ -1,30 +1,24 @@
 /* ═══════════════════════════════════════════════════════════════════
    NSBEMAPS 3D
 
-   The campus as extruded blocks, in the flat-toy register of a Monopoly
-   board: one fill, one edge, no texture, no gradient. Detail comes from
-   the footprints being real, not from shading.
+   Mapbox GL JS renders the basemap, extruded campus buildings, and
+   app-owned route and tunnel layers.
 
-   Building geometry: OpenStreetMap contributors, ODbL.
+   Building data: OpenStreetMap contributors, ODbL.
    Tunnel graph and portals: NSBE RIT Chapter #103, hand-surveyed.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
 
-  const RIT = [-77.6765, 43.0844];           /* lng, lat - MapLibre order */
+  const RIT = [-77.6765, 43.0844];           /* longitude, latitude */
+  const STANDARD_STYLE = 'mapbox://styles/mapbox/standard';
+  const SATELLITE_STYLE = 'mapbox://styles/mapbox/satellite-streets-v12';
 
-  /* A Monopoly board is light pieces on a dark field. The blocks have to
-     carry real weight against the ground or 277 of them read as one grey
-     mass, which is exactly what the first build did. */
   const COLOUR = {
-    ground:   '#040604',
-    building: '#2b332d',   /* dark slate-grey block */
-    shade:    '#1a1f1b',
-    roof:     '#3a443c',
-    named:    '#343d36',   /* named buildings a touch lighter */
-    hot:      '#00b84d',   /* the green, dimmed */
-    tunnel:   '#b8223a',
-    label:    '#9aa89d'
+    hot:          '#00b84d',
+    hotDay:       '#4d7a5f',
+    tunnel:       '#b8223a',
+    roadHaloDay:  '#eef0ea'
   };
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,21 +37,20 @@
   }
 
   /* ── The map ──────────────────────────────────────────────────── */
-  /* Start high and flat: this is the view from above the weather, before
-     the fall begins. */
-  const map = new maplibregl.Map({
-    container: 'map',
-    style: 'https://tiles.openfreemap.org/styles/dark',
-    center: RIT,
-    zoom: reduced ? 15.4 : 10.2,
-    pitch: reduced ? 50 : 0,
-    bearing: reduced ? -18 : 0,
-    attributionControl: { compact: false },
-    antialias: true,
-    maxPitch: 75
-  });
-
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+  const mapContainer = el('map');
+  let map = null;
+  let isSatelliteMode = false;
+  let styleSwitching = false;
+  function focusMap(center, zoom, animated) {
+    map.flyTo({
+      center,
+      zoom,
+      pitch: 58,
+      bearing: -18,
+      duration: animated ? 1600 : 0,
+      essential: true
+    });
+  }
 
   /* ── The fall ─────────────────────────────────────────────────── */
   const clouds = reduced ? null : new Clouds(arrival);
@@ -84,18 +77,17 @@
 
       /* The camera and the sky run off the same clock, so the ground
          arrives exactly as the last deck sweeps past. */
+      const t0 = performance.now();
+      const voidLayer = el('arrival-void');
       map.flyTo({
         center: RIT,
         zoom: 16.4,
         pitch: 58,
         bearing: -18,
         duration: FALL + 900,
-        essential: true,
-        curve: 1.5
+        curve: 1.5,
+        essential: true
       });
-
-      const t0 = performance.now();
-      const voidLayer = el('arrival-void');
 
       (function fall(now) {
         const p = Math.min((now - t0) / FALL, 1);
@@ -124,202 +116,319 @@
   function land() {
     arrival.classList.add('is-gone');
     setTimeout(() => { arrival.style.display = 'none'; }, 1000);
+    el('prototype-strip').classList.add('is-in');
     el('topbar').classList.add('is-in');
     el('readout').classList.add('is-in');
     el('radio').classList.add('is-in');
   }
 
-  /* Remove layers before their sources: MapLibre refuses to drop a source
-     that something is still drawing from. */
-  function scrub(layers, sources) {
-    layers.forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
-    sources.forEach(id => { if (map.getSource(id)) map.removeSource(id); });
+  /* ── Buildings ────────────────────────────────────────────────── */
+  let buildingMarkers = [];
+  let buildingLabelsVisible = false;
+  let buildingExtrusionData = null;
+
+  function ringCenter(ring) {
+    let area = 0;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const cross = ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+      area += cross;
+      x += (ring[i][0] + ring[i + 1][0]) * cross;
+      y += (ring[i][1] + ring[i + 1][1]) * cross;
+    }
+    if (Math.abs(area) < 1e-12) {
+      const points = ring.slice(0, -1);
+      return points.reduce((center, point) => [
+        center[0] + point[0] / points.length,
+        center[1] + point[1] / points.length
+      ], [0, 0]);
+    }
+    return [x / (3 * area), y / (3 * area)];
   }
 
-  /* ── Buildings ────────────────────────────────────────────────── */
-  let buildingsGeo = null;
+  function buildingCenter(feature) {
+    const geometry = feature.geometry;
+    const polygons = geometry.type === 'Polygon'
+      ? [geometry.coordinates]
+      : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
+    const rings = polygons.map(polygon => polygon[0]).filter(ring => ring && ring.length >= 4);
+    if (!rings.length) return null;
+    return ringCenter(rings.reduce((largest, ring) => ring.length > largest.length ? ring : largest));
+  }
 
-  function addBuildings(geojson) {
-    buildingsGeo = geojson;
-    el('ro-count').textContent = geojson.features.length;
+  function clearBuildingMarkers() {
+    buildingMarkers.forEach(({ marker }) => marker.remove());
+    buildingMarkers = [];
+    if (map.getLayer('rit-building-roof-caps')) map.removeLayer('rit-building-roof-caps');
+    if (map.getLayer('rit-building-extrusions')) map.removeLayer('rit-building-extrusions');
+    if (map.getSource('rit-buildings')) map.removeSource('rit-buildings');
+  }
 
-    /* Re-entrant: a style swap wipes every source and layer, so this runs
-       again on the far side and must not trip over its own leftovers. */
-    scrub(['rit-buildings-3d'], ['rit-buildings']);
+  function buildingHeightExpression(roofOffset = 0) {
+    return [
+      'interpolate', ['linear'], ['zoom'],
+      13, 0,
+      15.6, ['+', ['to-number', ['get', 'height'], 0], roofOffset]
+    ];
+  }
 
-    map.addSource('rit-buildings', { type: 'geojson', data: geojson, promoteId: 'name' });
+  function addBuildingExtrusions() {
+    if (!buildingExtrusionData || isSatelliteMode) return;
 
-    /* The block. A single flat fill - the Monopoly house is readable
-       because of its silhouette, not its material. */
+    map.addSource('rit-buildings', { type: 'geojson', data: buildingExtrusionData });
     map.addLayer({
-      id: 'rit-buildings-3d',
+      id: 'rit-building-extrusions',
       type: 'fill-extrusion',
       source: 'rit-buildings',
+      slot: 'middle',
       paint: {
-        /* The board inverts with the field: bone pieces on near-black at
-           night, black pieces on paper by day. Either way the silhouette
-           is what you read, which is the whole idea of the toy. */
-        'fill-extrusion-color': [
-          'case',
-          ['boolean', ['feature-state', 'hover'], false],
-            (isDay ? '#0d7a3a' : '#00b84d'),
-          ['!=', ['get', 'name'], ''],
-            (isDay ? '#0b0f0c' : '#343d36'),
-          (isDay ? '#2a322c' : '#2b332d')
-        ],
-        'fill-extrusion-height': [
-          'interpolate', ['linear'], ['zoom'],
-          /* Flat at altitude, full height once you are down among them:
-             the blocks grow as you land, which is the arrival. */
-          13, 0,
-          15.6, ['get', 'height']
-        ],
+        'fill-extrusion-color': buildingColorExpression(),
+        'fill-extrusion-height': buildingHeightExpression(),
         'fill-extrusion-base': 0,
         'fill-extrusion-opacity': 1,
-        /* The one shading we keep: it darkens each block toward its base,
-           which is what makes a flat fill read as a solid rather than a
-           sticker. */
-        'fill-extrusion-vertical-gradient': true
+        'fill-extrusion-vertical-gradient': false,
+        'fill-extrusion-emissive-strength': 0.2
       }
     });
-
-    wireHover();
+    map.addLayer({
+      id: 'rit-building-roof-caps',
+      type: 'fill-extrusion',
+      source: 'rit-buildings',
+      slot: 'middle',
+      paint: {
+        'fill-extrusion-color': buildingRoofColorExpression(),
+        'fill-extrusion-base': buildingHeightExpression(),
+        'fill-extrusion-height': buildingHeightExpression(0.15),
+        'fill-extrusion-opacity': 0.5,
+        'fill-extrusion-vertical-gradient': false,
+        'fill-extrusion-emissive-strength': 0.2
+      }
+    });
   }
 
-  /* ── Hover ────────────────────────────────────────────────────── */
-  function wireHover() {
-    let hot = null;
-    const title = el('ro-title');
-    const sub = el('ro-sub');
+  function updateBuildingMarkerOffsets() {
+    const zoom = map.getZoom();
+    const pitch = Math.sin(map.getPitch() * Math.PI / 180);
+    buildingMarkers.forEach(({ marker, height, latitude, element }) => {
+      const heightFactor = Math.max(0, Math.min(1, (zoom - 13) / 2.6));
+      const metresPerPixel = 156543.03392 * Math.cos(latitude * Math.PI / 180) / (2 ** zoom);
+      const lift = height * heightFactor * pitch / metresPerPixel;
+      marker.setOffset([0, -Math.max(2, lift)]);
+      element.style.display = buildingLabelsVisible ? '' : 'none';
+    });
+  }
 
-    map.on('mousemove', 'rit-buildings-3d', (e) => {
-      if (!e.features.length) return;
-      const f = e.features[0];
+  function buildingColorExpression() {
+    return [
+      'case',
+      ['boolean', ['feature-state', 'hover'], false], '#c66a45',
+      isDay ? '#4d4d4d' : '#ffffff'
+    ];
+  }
 
-      if (hot !== null) {
-        map.setFeatureState({ source: 'rit-buildings', id: hot }, { hover: false });
+  function buildingRoofColorExpression() {
+    return [
+      'case',
+      ['boolean', ['feature-state', 'hover'], false], '#c66a45',
+      isDay ? '#858585' : '#ffffff'
+    ];
+  }
+
+  function addBuildings(geojson) {
+    buildingExtrusionData = {
+      ...geojson,
+      features: geojson.features.map((feature, index) => {
+        const properties = feature.properties || {};
+        const words = String(properties.name || '')
+          .replace(/\([^)]*\)/g, '')
+          .match(/[A-Za-z0-9]+/g) || [];
+        const initials = words.length > 1
+          ? words.map(word => word[0]).join('').slice(0, 3).toUpperCase()
+          : (words[0] || '').slice(0, 1).toUpperCase();
+        return {
+          ...feature,
+          id: index,
+          properties: {
+            ...properties,
+            initials: initials || String(properties.ritnum || `B${index + 1}`)
+          }
+        };
+      })
+    };
+    clearBuildingMarkers();
+    addBuildingExtrusions();
+
+    let hoveredBuildingId = null;
+    map.on('mousemove', 'rit-building-extrusions', event => {
+      if (!event.features.length) return;
+      if (hoveredBuildingId !== null) {
+        map.setFeatureState(
+          { source: 'rit-buildings', id: hoveredBuildingId },
+          { hover: false }
+        );
       }
-      hot = f.id;
-      map.setFeatureState({ source: 'rit-buildings', id: hot }, { hover: true });
-
+      hoveredBuildingId = event.features[0].id;
+      map.setFeatureState(
+        { source: 'rit-buildings', id: hoveredBuildingId },
+        { hover: true }
+      );
       map.getCanvas().style.cursor = 'pointer';
-
-      const p = f.properties;
-      title.textContent = p.name || 'Unnamed structure';
-      const bits = [];
-      if (p.ritnum) bits.push('Building ' + p.ritnum);
-      if (p.levels) bits.push(p.levels + (p.levels === '1' ? ' floor' : ' floors'));
-      sub.textContent = bits.length ? bits.join(' · ') : 'No record in the open data.';
     });
-
-    map.on('mouseleave', 'rit-buildings-3d', () => {
-      if (hot !== null) {
-        map.setFeatureState({ source: 'rit-buildings', id: hot }, { hover: false });
+    map.on('mouseleave', 'rit-building-extrusions', () => {
+      if (hoveredBuildingId !== null) {
+        map.setFeatureState(
+          { source: 'rit-buildings', id: hoveredBuildingId },
+          { hover: false }
+        );
       }
-      hot = null;
+      hoveredBuildingId = null;
       map.getCanvas().style.cursor = '';
-      title.textContent = 'Rochester Institute of Technology';
-      sub.textContent = 'Henrietta, New York. Hover a building to read it.';
     });
+    map.on('click', 'rit-building-extrusions', event => {
+      const properties = event.features[0].properties;
+      el('ro-title').textContent = properties.name || 'Unnamed structure';
+      const bits = [];
+      if (properties.ritnum) bits.push('Building ' + properties.ritnum);
+      if (properties.levels) {
+        bits.push(properties.levels + (properties.levels === '1' ? ' floor' : ' floors'));
+      }
+      el('ro-sub').textContent = bits.length ? bits.join(' · ') : 'No record in the open data.';
+    });
+
+    buildingExtrusionData.features.forEach(feature => {
+      const center = buildingCenter(feature);
+      if (!center) return;
+      const element = document.createElement('span');
+      element.className = 'building-initial-marker';
+      element.textContent = feature.properties.initials;
+      element.setAttribute('role', 'button');
+      element.setAttribute('tabindex', '0');
+      element.setAttribute('aria-label', feature.properties.name || 'Campus building');
+
+      const properties = feature.properties;
+      const marker = new mapboxgl.Marker({ element, anchor: 'center' })
+        .setLngLat(center)
+        .addTo(map);
+      const describe = () => {
+        el('ro-title').textContent = properties.name || 'Unnamed structure';
+        const bits = [];
+        if (properties.ritnum) bits.push('Building ' + properties.ritnum);
+        if (properties.levels) {
+          bits.push(properties.levels + (properties.levels === '1' ? ' floor' : ' floors'));
+        }
+        el('ro-sub').textContent = bits.length ? bits.join(' · ') : 'No record in the open data.';
+      };
+      element.addEventListener('pointerenter', describe);
+      element.addEventListener('click', describe);
+      element.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          describe();
+        }
+      });
+      buildingMarkers.push({
+        marker,
+        element,
+        latitude: center[1],
+        height: Number(properties.height) || 0
+      });
+    });
+    updateBuildingMarkerOffsets();
   }
 
   /* ── Tunnels ──────────────────────────────────────────────────── */
   let tunnelSegments = [];
+  let tunnelOverlays = [];
+  let portalMarkers = [];
+  let campusData = null;
+  let tunnelsVisible = false;
 
-  /* For now the tunnels are drawn on the surface: where they run and what
-     they join, not their true depth. Sub-grade geometry comes later. */
   function addTunnels(campus) {
     const nodes = campus.CAMPUS_GRAPH.nodes;
     const edges = campus.CAMPUS_GRAPH.edges || [];
 
-    /* Report the length actually in the graph, not the length of the
-       network as a whole. The chapter's 2.4 km claim covers tunnels that
-       are not digitized yet; showing it here would credit the map with
-       work it has not done. */
-    let metres = 0;
-    for (const e of edges) {
-      if (e.type !== 'tunnel') continue;
-      const a = nodes[e.from], b = nodes[e.to];
-      if (!a || !b) continue;
-      const dy = (a.coords[0] - b.coords[0]) * 111000;
-      const dx = (a.coords[1] - b.coords[1]) * 111000 *
-                 Math.cos(a.coords[0] * Math.PI / 180);
-      metres += Math.hypot(dx, dy);
-    }
-    el('ro-tunnel').textContent = (metres / 1000).toFixed(2) + ' km';
+    tunnelOverlays.forEach(id => {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    });
+    portalMarkers.forEach(marker => marker.remove());
+    tunnelOverlays = [];
+    portalMarkers = [];
 
-    scrub(['tunnel-lines', 'portal-dots'], ['tunnels', 'portals']);
-
-    /* Kept in lng/lat so the reveal can project it through whatever the
-       camera happens to be doing when the button is pressed. */
     tunnelSegments = edges
       .filter(e => e.type === 'tunnel')
       .map(e => {
         const a = nodes[e.from], b = nodes[e.to];
         if (!a || !b) return null;
-        return [[a.coords[1], a.coords[0]], [b.coords[1], b.coords[0]]];
+        return [a.coords, b.coords].map(([lat, lng]) => [lng, lat]);
       })
       .filter(Boolean);
 
-    const lines = edges
-      .filter(e => e.type === 'tunnel' || e.type === 'portal')
-      .map(e => {
-        const a = nodes[e.from], b = nodes[e.to];
-        if (!a || !b) return null;
+    const lineFeatures = type => edges
+      .filter(edge => edge.type === type)
+      .map(edge => {
+        const from = nodes[edge.from], to = nodes[edge.to];
+        if (!from || !to) return null;
         return {
           type: 'Feature',
-          properties: { kind: e.type },
+          properties: {},
           geometry: {
             type: 'LineString',
-            /* stored [lat, lng]; GeoJSON wants [lng, lat] */
-            coordinates: [[a.coords[1], a.coords[0]], [b.coords[1], b.coords[0]]]
+            coordinates: [from.coords, to.coords].map(([lat, lng]) => [lng, lat])
           }
         };
       })
       .filter(Boolean);
 
-    const portals = Object.values(campus.TUNNEL_PORTALS || {}).map(p => ({
-      type: 'Feature',
-      properties: { name: p.name, level: p.level },
-      geometry: { type: 'Point', coordinates: [p.coords[1], p.coords[0]] }
-    }));
-
-    map.addSource('tunnels', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: lines }
-    });
-
-    map.addSource('portals', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: portals }
-    });
-
-    map.addLayer({
-      id: 'tunnel-lines',
-      type: 'line',
-      source: 'tunnels',
-      layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
-      paint: {
-        'line-color': ['case', ['==', ['get', 'kind'], 'portal'], COLOUR.hot, COLOUR.tunnel],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 18, 7],
-        'line-opacity': 0.9,
-        'line-dasharray': [2, 1.4]
+    [
+      {
+        id: 'rit-tunnels',
+        type: 'tunnel',
+        color: COLOUR.tunnel,
+        dash: [7, 5]
+      },
+      {
+        id: 'rit-portals',
+        type: 'portal',
+        color: COLOUR.hot,
+        dash: [2, 4]
       }
+    ].forEach(({ id, type, color, dash }) => {
+      map.addSource(id, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: lineFeatures(type) }
+      });
+      map.addLayer({
+        id,
+        type: 'line',
+        source: id,
+        layout: {
+          visibility: tunnelsVisible ? 'visible' : 'none',
+          'line-cap': 'round',
+          'line-join': 'round'
+        },
+        paint: {
+          'line-color': color,
+          'line-opacity': 0.9,
+          'line-width': 4,
+          'line-dasharray': dash
+        }
+      });
+      tunnelOverlays.push(id);
     });
 
-    map.addLayer({
-      id: 'portal-dots',
-      type: 'circle',
-      source: 'portals',
-      layout: { visibility: 'none' },
-      paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 3, 18, 8],
-        'circle-color': COLOUR.hot,
-        'circle-stroke-color': '#04120a',
-        'circle-stroke-width': 1.5
-      }
+    Object.values(campus.TUNNEL_PORTALS || {}).forEach(portal => {
+      const element = document.createElement('span');
+      element.className = 'portal-marker-3d';
+      element.setAttribute('aria-hidden', 'true');
+      element.title = [portal.name, portal.level].filter(Boolean).join(' · ');
+      element.style.display = tunnelsVisible ? '' : 'none';
+      const marker = new mapboxgl.Marker({ element, anchor: 'center' })
+        .setLngLat([portal.coords[1], portal.coords[0]])
+        .addTo(map);
+      portalMarkers.push(marker);
     });
-
   }
 
   /* Bound once at boot, not inside addTunnels — that runs again on every
@@ -331,12 +440,17 @@
     const overlay = el('reveal');
 
     function showTunnels(on) {
-      map.setLayoutProperty('tunnel-lines', 'visibility', on ? 'visible' : 'none');
-      map.setLayoutProperty('portal-dots', 'visibility', on ? 'visible' : 'none');
+      tunnelsVisible = on;
+      tunnelOverlays.forEach(id => {
+        map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      });
+      portalMarkers.forEach(marker => {
+        marker.getElement().style.display = on ? '' : 'none';
+      });
     }
 
     el('btn-tunnels').addEventListener('click', function () {
-      if (!map.getLayer('tunnel-lines') || revealing) return;
+      if (!tunnelOverlays.length || revealing) return;
 
       const on = this.getAttribute('aria-pressed') === 'true';
 
@@ -368,7 +482,11 @@
 
       reveal.play(
         tunnelSegments,
-        (lngLat) => map.project(lngLat),
+        (lngLat) => {
+          const point = map.project(lngLat);
+          const rect = mapContainer.getBoundingClientRect();
+          return { x: rect.left + point.x, y: rect.top + point.y };
+        },
         {
           /* The particles have landed: switch the real layer on
              underneath them, so the handover is invisible. */
@@ -391,27 +509,23 @@
   function wireControls() {
     el('btn-reset').addEventListener('click', () => {
       stopSpin();
-      map.flyTo({ center: RIT, zoom: 16.4, pitch: 58, bearing: -18, duration: 1600 });
+      focusMap(RIT, 16.4, true);
     });
 
     const labels = el('btn-labels');
     labels.addEventListener('click', function () {
       const on = this.getAttribute('aria-pressed') === 'true';
-      /* Every symbol layer in the base style, flipped at once. */
-      map.getStyle().layers
-        .filter(l => l.type === 'symbol')
-        .forEach(l => map.setLayoutProperty(l.id, 'visibility', on ? 'none' : 'visible'));
+      buildingLabelsVisible = !on;
+      updateBuildingMarkerOffsets();
       this.setAttribute('aria-pressed', String(!on));
     });
 
     wireRotation();
     wireDaylight();
+    el('btn-satellite').addEventListener('click', toggleSatelliteMode);
   }
 
   /* ── Rotation ─────────────────────────────────────────────────── */
-  /* Dragging with the right button already rotates — that is MapLibre's
-     default and almost nobody discovers it. So: arrow keys, a Q/E pair,
-     and a continuous orbit for when you just want to look. */
   let spinRAF = null;
 
   function stopSpin() {
@@ -435,15 +549,15 @@
         last = now;
         /* Six degrees a second: a full turn in a minute. Slow enough to
            read the buildings as you pass them. */
-        map.setBearing(map.getBearing() + 6 * dt);
+        map.rotateTo((map.getBearing() + 6 * dt) % 360, { duration: 0 });
         spinRAF = requestAnimationFrame(orbit);
       })(last);
     });
 
     /* Any direct interaction cancels the orbit — the user taking hold of
        the map always wins over an animation. */
-    ['mousedown', 'touchstart', 'wheel'].forEach(ev =>
-      map.getCanvas().addEventListener(ev, stopSpin, { passive: true }));
+    ['pointerdown', 'touchstart', 'wheel'].forEach(ev =>
+      mapContainer.addEventListener(ev, stopSpin, { passive: true }));
 
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -452,10 +566,10 @@
 
       let handled = true;
       switch (e.key) {
-        case 'q': case 'Q': map.easeTo({ bearing: map.getBearing() - 30, duration: 420 }); break;
-        case 'e': case 'E': map.easeTo({ bearing: map.getBearing() + 30, duration: 420 }); break;
-        case 'r': case 'R': map.easeTo({ pitch: Math.min(map.getPitch() + 10, 75), duration: 380 }); break;
-        case 'f': case 'F': map.easeTo({ pitch: Math.max(map.getPitch() - 10, 0), duration: 380 }); break;
+        case 'q': case 'Q': map.easeTo({ bearing: map.getBearing() - 30, duration: 600 }); break;
+        case 'e': case 'E': map.easeTo({ bearing: map.getBearing() + 30, duration: 600 }); break;
+        case 'r': case 'R': map.easeTo({ zoom: map.getZoom() + 0.32, duration: 600 }); break;
+        case 'f': case 'F': map.easeTo({ zoom: map.getZoom() - 0.32, duration: 600 }); break;
         default: handled = false;
       }
       if (handled) { stopSpin(); e.preventDefault(); }
@@ -463,10 +577,7 @@
   }
 
   /* ── Daylight ─────────────────────────────────────────────────── */
-  /* Swapping the basemap style tears down every layer we added, so the
-     overlays have to be rebuilt on the far side of the swap. */
   let isDay = false;
-  let campusCache = null;
 
   function wireDaylight() {
     el('btn-daylight').addEventListener('click', function () {
@@ -475,37 +586,113 @@
       this.textContent = isDay ? 'Night' : 'Day';
       document.body.classList.toggle('is-day', isDay);
 
-      const tunnelsOn = el('btn-tunnels').getAttribute('aria-pressed') === 'true';
-      const camera = {
-        center: map.getCenter(), zoom: map.getZoom(),
-        pitch: map.getPitch(), bearing: map.getBearing()
-      };
-
-      map.setStyle('https://tiles.openfreemap.org/styles/' +
-                   (isDay ? 'positron' : 'dark'));
-
-      map.once('styledata', () => {
-        map.jumpTo(camera);
-        flattenBasemap();
-        if (buildingsGeo) addBuildings(buildingsGeo);
-        if (campusCache) {
-          addTunnels(campusCache);
-          if (tunnelsOn) {
-            map.setLayoutProperty('tunnel-lines', 'visibility', 'visible');
-            map.setLayoutProperty('portal-dots', 'visibility', 'visible');
-            el('btn-tunnels').setAttribute('aria-pressed', 'true');
-          }
-        }
-        /* The route went with the old style. Put it back where it was,
-           without re-framing the camera. */
-        if (lastRoute) drawRoute(lastRoute, false);
-      });
+      if (!isSatelliteMode) {
+        map.setConfigProperty('basemap', 'lightPreset', isDay ? 'day' : 'night');
+      }
+      if (map.getLayer('rit-building-extrusions')) {
+        map.setPaintProperty('rit-building-extrusions', 'fill-extrusion-color', buildingColorExpression());
+      }
+      if (map.getLayer('rit-building-roof-caps')) {
+        map.setPaintProperty('rit-building-roof-caps', 'fill-extrusion-color', buildingRoofColorExpression());
+      }
+      if (lastRoute) drawRoute(lastRoute, false);
     });
+  }
+
+  function toggleSatelliteMode() {
+    if (styleSwitching || revealing) return;
+
+    const button = el('btn-satellite');
+    const previousMode = isSatelliteMode;
+    const nextMode = !previousMode;
+    const nextStyle = nextMode ? SATELLITE_STYLE : STANDARD_STYLE;
+    const previousStyle = previousMode ? SATELLITE_STYLE : STANDARD_STYLE;
+    const standardConfig = {
+      basemap: {
+        lightPreset: isDay ? 'day' : 'night',
+        showPointOfInterestLabels: true,
+        showTransitLabels: true,
+        showLandmarkIcons: true,
+        showLandmarkIconLabels: true
+      }
+    };
+
+    function restoreOverlays() {
+      addBuildingExtrusions();
+      if (campusData) addTunnels(campusData);
+      if (lastRoute) drawRoute(lastRoute, false);
+      updateBuildingMarkerOffsets();
+    }
+
+    function finishSwitch() {
+      map.off('style.load', onStyleLoad);
+      map.off('error', onStyleError);
+      styleSwitching = false;
+      button.disabled = false;
+    }
+
+    function failSwitch(error) {
+      map.off('style.load', onStyleLoad);
+      map.off('error', onStyleError);
+      isSatelliteMode = previousMode;
+      button.setAttribute('aria-pressed', String(previousMode));
+      el('ro-sub').textContent = 'Map style failed to load. Check your Mapbox token and connection, then try again.';
+      console.error('Mapbox style switch failed:', error);
+      const restoreStyleOverlays = function () {
+        try {
+          restoreOverlays();
+        } catch (restoreError) {
+          console.error('Could not restore campus overlays after a map style error:', restoreError);
+        } finally {
+          styleSwitching = false;
+          button.disabled = false;
+        }
+      };
+      map.once('style.load', restoreStyleOverlays);
+      try {
+        if (previousMode) map.setStyle(previousStyle);
+        else map.setStyle(previousStyle, { config: standardConfig });
+      } catch (restoreError) {
+        map.off('style.load', restoreStyleOverlays);
+        styleSwitching = false;
+        button.disabled = false;
+        console.error('Could not restore the previous Mapbox style:', restoreError);
+      }
+    }
+
+    function onStyleLoad() {
+      finishSwitch();
+      try {
+        restoreOverlays();
+      } catch (error) {
+        el('ro-sub').textContent = 'The map loaded, but some campus overlays could not be restored.';
+        console.error('Could not restore campus overlays after changing map style:', error);
+      }
+    }
+
+    function onStyleError(event) {
+      if (map.isStyleLoaded()) return;
+      failSwitch(event.error || new Error('Mapbox did not load the selected map style.'));
+    }
+
+    styleSwitching = true;
+    isSatelliteMode = nextMode;
+    button.disabled = true;
+    button.setAttribute('aria-pressed', String(nextMode));
+    map.once('style.load', onStyleLoad);
+    map.on('error', onStyleError);
+
+    try {
+      if (nextMode) map.setStyle(nextStyle);
+      else map.setStyle(nextStyle, { config: standardConfig });
+    } catch (error) {
+      failSwitch(error);
+    }
   }
 
   /* ── WITR 89.7 ────────────────────────────────────────────────── */
   /* The station's own Icecast. The mount moved off port 8000 at some
-     point — the old player in the Leaflet map still points there and has
+     point — the old player in the 2D map still points there and has
      been silently dead. This uses the current HTTPS mount, which matters:
      an http stream is blocked as mixed content the moment this page is
      served over https. */
@@ -610,6 +797,7 @@
   let locator = null;
   let router = null;
   let originKey = null;       /* the graph node you are nearest to */
+  let manualOriginKey = null;
   let mode = 'comfort';       /* inside by default: this is Rochester */
 
   /* Anything past this and you are not on the mapped part of campus, so
@@ -619,19 +807,27 @@
   function startLocator(campus) {
     const fromLine = el('trip-from');
     const originLabel = el('trip-origin');
+    const manualOrigin = el('trip-origin-select');
+    const retryButton = el('location-retry');
 
     locator = new Locator(map, {
       onMove: (lngLat, accuracy, first) => {
         const snap = router.nearest(lngLat);
+        retryButton.hidden = true;
+        retryButton.disabled = false;
 
-        if (snap.metres > SNAP_LIMIT_M) {
-          originKey = null;
-          fromLine.classList.remove('is-fixed');
-          originLabel.textContent = 'off campus';
-        } else {
-          originKey = snap.key;
-          fromLine.classList.add('is-fixed');
-          originLabel.textContent = campus.CAMPUS_GRAPH.nodes[snap.key].name;
+        if (!manualOriginKey) {
+          if (snap.metres > SNAP_LIMIT_M) {
+            originKey = null;
+            fromLine.classList.remove('is-fixed');
+            originLabel.textContent = 'off campus';
+            manualOrigin.hidden = false;
+          } else {
+            originKey = snap.key;
+            fromLine.classList.add('is-fixed');
+            originLabel.textContent = campus.CAMPUS_GRAPH.nodes[snap.key].name;
+            manualOrigin.hidden = true;
+          }
         }
 
         refreshGo();
@@ -640,15 +836,31 @@
            map is yours — nothing is more annoying than a map that keeps
            yanking itself back while you are reading it. */
         if (first) {
-          map.easeTo({ center: lngLat, zoom: 17, duration: 2000 });
+          focusMap(lngLat, 17, true);
         }
       },
       onError: (msg) => {
-        originKey = null;
-        fromLine.classList.remove('is-fixed');
-        originLabel.textContent = msg;
+        if (!manualOriginKey) {
+          originKey = null;
+          fromLine.classList.remove('is-fixed');
+          originLabel.textContent = msg;
+          manualOrigin.hidden = false;
+          retryButton.hidden = false;
+          retryButton.disabled = false;
+        }
         refreshGo();
       }
+    });
+
+    retryButton.addEventListener('click', () => {
+      retryButton.hidden = true;
+      retryButton.disabled = true;
+      originKey = null;
+      fromLine.classList.remove('is-fixed');
+      originLabel.textContent = 'locating you…';
+      refreshGo();
+      locator.stop();
+      locator.start();
     });
 
     locator.start();
@@ -660,27 +872,52 @@
 
     const nodes = campus.CAMPUS_GRAPH.nodes;
     const dest = el('trip-dest');
+    const manualOrigin = el('trip-origin-select');
     const go = el('trip-go');
+    const trip = el('trip');
+    const tripToggle = el('trip-toggle');
+    const tripSummary = el('trip-summary');
 
-    /* Only places worth naming as a destination — not every corridor
-       junction in the graph. */
-    Object.keys(nodes)
+    function setTripMinimized(minimized) {
+      trip.classList.toggle('is-minimized', minimized);
+      tripToggle.setAttribute('aria-expanded', String(!minimized));
+      tripToggle.textContent = minimized ? 'Edit route' : 'Minimize';
+    }
+
+    /* Only named places — not every corridor junction in the graph. */
+    const locations = Object.keys(nodes)
       .filter(k => ['building', 'landmark', 'classroom'].includes(nodes[k].type))
-      .sort((a, b) => nodes[a].name.localeCompare(nodes[b].name))
-      .forEach(k => {
+      .sort((a, b) => nodes[a].name.localeCompare(nodes[b].name));
+    [dest, manualOrigin].forEach(select => {
+      locations.forEach(k => {
         const o = document.createElement('option');
         o.value = k;
         o.textContent = nodes[k].name;
-        dest.appendChild(o);
+        select.appendChild(o);
       });
+    });
 
     dest.addEventListener('change', refreshGo);
+    manualOrigin.addEventListener('change', () => {
+      manualOriginKey = manualOrigin.value || null;
+      originKey = manualOriginKey;
+      if (manualOriginKey) {
+        el('location-retry').hidden = true;
+        el('trip-from').classList.add('is-fixed');
+        el('trip-origin').textContent = nodes[manualOriginKey].name;
+      } else {
+        el('location-retry').hidden = false;
+        el('trip-from').classList.remove('is-fixed');
+        el('trip-origin').textContent = 'location unavailable';
+      }
+      refreshGo();
+    });
 
-    [['mode-comfort', 'comfort'], ['mode-best', 'best'], ['mode-fastest', 'fastest']]
+    [['mode-comfort', 'comfort'], ['mode-best', 'best']]
       .forEach(([id, key]) => {
         el(id).addEventListener('click', function () {
           mode = key;
-          ['mode-comfort', 'mode-best', 'mode-fastest'].forEach(other =>
+          ['mode-comfort', 'mode-best'].forEach(other =>
             el(other).setAttribute('aria-pressed', String(other === id)));
           /* Re-run straight away if a route is already on screen: the
              point of the modes is comparing them. */
@@ -688,7 +925,16 @@
         });
       });
 
-    go.addEventListener('click', plot);
+    tripToggle.addEventListener('click', () => {
+      setTripMinimized(!trip.classList.contains('is-minimized'));
+    });
+
+    go.addEventListener('click', () => {
+      plot();
+      const destinationName = dest.options[dest.selectedIndex].textContent.trim();
+      tripSummary.textContent = `${destinationName} · ${el('trip-mins').textContent}`;
+      setTripMinimized(true);
+    });
     el('trip').classList.add('is-in');
   }
 
@@ -733,151 +979,152 @@
     drawRoute(result);
   }
 
-  /* Kept so the route can be redrawn after a style swap, which destroys
-     every source and layer on the map including this one. */
   let lastRoute = null;
+  let routeOverlays = [];
 
   function drawRoute(result, refit) {
     lastRoute = result;
-    const line = {
-      type: 'FeatureCollection',
-      features: [{
+    routeOverlays.forEach(id => {
+      if (map.getLayer(id)) map.removeLayer(id);
+    });
+    if (map.getSource('campus-route')) map.removeSource('campus-route');
+    map.addSource('campus-route', {
+      type: 'geojson',
+      data: {
         type: 'Feature',
         properties: {},
         geometry: { type: 'LineString', coordinates: result.coordinates }
-      }]
-    };
+      }
+    });
+    map.addLayer({
+      id: 'campus-route-halo',
+      type: 'line',
+      source: 'campus-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': isDay ? COLOUR.roadHaloDay : '#04120a',
+        'line-opacity': isDay ? 0.7 : 0.55,
+        'line-width': 10
+      }
+    });
+    map.addLayer({
+      id: 'campus-route-line',
+      type: 'line',
+      source: 'campus-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': isDay ? COLOUR.hotDay : COLOUR.hot,
+        'line-opacity': 1,
+        'line-width': 5
+      }
+    });
+    routeOverlays = ['campus-route-halo', 'campus-route-line'];
 
-    if (map.getSource('route')) {
-      map.getSource('route').setData(line);
-    } else {
-      map.addSource('route', { type: 'geojson', data: line });
-
-      /* A soft under-stroke so the route stays legible where it crosses
-         a bright roof. */
-      map.addLayer({
-        id: 'route-halo',
-        type: 'line',
-        source: 'route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          /* The halo is whatever the route is not, so the line stays
-             legible crossing a black roof or a white one. */
-          'line-color': isDay ? '#ecefea' : '#04120a',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 18, 16],
-          'line-opacity': isDay ? 0.7 : 0.55
-        }
-      });
-
-      map.addLayer({
-        id: 'route-line',
-        type: 'line',
-        source: 'route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          /* Neon green vanishes on paper; the day route takes the deeper
-             green that the day chrome already uses. */
-          'line-color': isDay ? '#3f6b4c' : COLOUR.hot,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 18, 8]
-        }
+    if (refit !== false) {
+      const bounds = result.coordinates.reduce(
+        (current, point) => current.extend(point),
+        new mapboxgl.LngLatBounds(result.coordinates[0], result.coordinates[0])
+      );
+      map.fitBounds(bounds, {
+        duration: 1200,
+        padding: { top: 120, bottom: 160, left: 380, right: 120 },
+        pitch: 58,
+        bearing: map.getBearing(),
+        essential: true
       });
     }
-
-    /* Only frame the route when it is newly computed. Redrawing it after
-       a style swap must not yank the camera out from under the reader. */
-    if (refit === false) return;
-
-    const b = result.coordinates.reduce(
-      (acc, c) => acc.extend(c),
-      new maplibregl.LngLatBounds(result.coordinates[0], result.coordinates[0]));
-    map.fitBounds(b, { padding: { top: 120, bottom: 160, left: 380, right: 120 }, duration: 1400 });
   }
 
-  /* ── Campus life ──────────────────────────────────────────────── */
-  function wireLife(data, campus) {
+  /* ── What's on ───────────────────────────────────────────────── */
+  function wireLife(campus) {
     const panel = el('life');
-    const list = el('life-list');
     const query = el('life-q');
-    const btn = el('btn-life');
-
-    let filter = 'all';
-
-    const life = new CampusLife(data, {
+    const list = el('life-list');
+    const button = el('btn-life');
+    const more = el('life-more');
+    const status = el('life-status');
+    const life = new CampusLife({
       nodes: campus.CAMPUS_GRAPH.nodes,
-      /* The whole point: a meeting hands its room to the router, so the
-         answer to "where is NSBE" is a way there, not a room number. */
-      onGo: (entry) => {
+      locationMetadata: campus.RIT_LOCATIONS,
+      onGo: (event) => {
         const dest = el('trip-dest');
-        const option = [...dest.options].find(o => o.value === entry.at);
-
+        const option = [...dest.options].find(item => item.value === event.at);
         if (!option) {
-          /* The room is not a routable node. Say so rather than doing
-             nothing when the button is pressed. */
-          el('trip-note').textContent =
-            entry.room + ' is not in the routing graph yet.';
+          el('trip-note').textContent = event.location + ' is not in the routing list yet.';
           el('trip-result').classList.add('is-shown');
           return;
         }
 
-        dest.value = entry.at;
+        dest.value = event.at;
         dest.dispatchEvent(new Event('change'));
-
         if (originKey) {
           plot();
           close();
         } else {
-          /* No fix yet: leave the destination set so it routes the
-             moment the locator reports in. */
-          el('trip-note').textContent =
-            'Destination set. Waiting for your location.';
+          el('trip-note').textContent = 'Destination set. Waiting for your location.';
           el('trip-result').classList.add('is-shown');
         }
       }
     });
 
+    let loading = false;
+    let loaded = false;
+    let closeTimer = null;
+
     function draw() {
-      life.render(list, life.search(query.value, filter, new Date()));
+      life.render(list, query.value);
+    }
+
+    async function loadMore() {
+      if (loading || !life.hasMore()) return;
+      loading = true;
+      more.disabled = true;
+      more.textContent = life.events.length ? 'Loading more events…' : 'Loading events…';
+      status.textContent = '';
+
+      try {
+        await life.loadMore();
+        loaded = true;
+        draw();
+        status.textContent = 'Showing ' + life.events.length +
+          (life.events.length === 1 ? ' RIT CampusGroups event.' : ' RIT CampusGroups events.');
+        more.hidden = !life.hasMore();
+        more.textContent = 'Load more events';
+      } catch (error) {
+        console.error('CampusGroups events failed to load:', error);
+        status.textContent = 'Could not load RIT events. Retry or open the full schedule.';
+        more.hidden = false;
+        more.textContent = 'Retry loading events';
+      } finally {
+        loading = false;
+        more.disabled = false;
+      }
     }
 
     function open() {
+      if (closeTimer) clearTimeout(closeTimer);
       panel.hidden = false;
-      /* Let the browser apply `hidden: false` before the transition, or
-         the panel appears instead of arriving. */
       requestAnimationFrame(() => panel.classList.add('is-open'));
-      btn.setAttribute('aria-pressed', 'true');
+      button.setAttribute('aria-pressed', 'true');
       draw();
       query.focus();
+      if (!loaded) loadMore();
     }
 
     function close() {
       panel.classList.remove('is-open');
-      btn.setAttribute('aria-pressed', 'false');
-      setTimeout(() => { panel.hidden = true; }, 400);
+      button.setAttribute('aria-pressed', 'false');
+      closeTimer = setTimeout(() => { panel.hidden = true; }, 400);
     }
 
-    btn.addEventListener('click', () =>
-      btn.getAttribute('aria-pressed') === 'true' ? close() : open());
-
+    button.addEventListener('click', () =>
+      button.getAttribute('aria-pressed') === 'true' ? close() : open());
     el('life-close').addEventListener('click', close);
-
+    more.addEventListener('click', loadMore);
     query.addEventListener('input', draw);
-
-    [...document.querySelectorAll('.life-filter')].forEach(f => {
-      f.addEventListener('click', function () {
-        filter = this.dataset.filter;
-        document.querySelectorAll('.life-filter').forEach(o =>
-          o.setAttribute('aria-pressed', String(o === this)));
-        draw();
-      });
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !panel.hidden) close();
     });
-
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !panel.hidden) close();
-    });
-
-    /* Redraw on open rather than on a timer, but keep the "in 40 min"
-       labels honest if the panel is left open. */
-    setInterval(() => { if (!panel.hidden) draw(); }, 60000);
   }
 
   /* ── Konami ───────────────────────────────────────────────────── */
@@ -920,81 +1167,113 @@
 
       /* A slow turn around the campus while they rise. */
       if (!reduced) {
-        map.easeTo({ bearing: map.getBearing() + 150, pitch: 62, duration: 7000 });
+        map.easeTo({ bearing: map.getBearing() + 150, duration: 5000, essential: true });
       }
     });
   }
 
   /* ── Boot ─────────────────────────────────────────────────────── */
-  descend();
-
-  /* Flatten the stock basemap into a board. The toy look comes from
-     taking things away: a board has a field, a few roads and the pieces,
-     and nothing else competing with them. Runs again after a style swap. */
-  function flattenBasemap() {
-  map.getStyle().layers.forEach(l => {
-    if (l.type === 'fill-extrusion') {
-      /* The base style ships its own buildings; ours replace them. */
-      map.setLayoutProperty(l.id, 'visibility', 'none');
+  async function boot() {
+    try {
+      await window.loadMapbox();
+    } catch (error) {
+      console.error('Mapbox GL JS failed to load:', error);
+      window.showMapboxError(mapContainer, error);
+      el('ro-sub').textContent = 'Configure Mapbox GL JS to load the campus map.';
+      ['btn-tunnels', 'btn-spin', 'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-go']
+        .forEach(id => { el(id).disabled = true; });
+      land();
       return;
     }
 
-    /* Day ground: the land fills take the sage-grey field, so the
-       positron base no longer shows through as near-white. */
-    if (l.type === 'fill' && /landuse|landcover|park|wood|grass|pitch|sand|land/.test(l.id)) {
-            map.setPaintProperty('background', 'background-color',
-                           isDay ? '#cdd3cb' : '#040604');
-      map.setPaintProperty(l.id, 'fill-opacity', isDay ? 0.6 : 0.14);
-    }
-
-    if (l.type === 'line' && /road|street|highway|transport|bridge/.test(l.id)) {
-      map.setPaintProperty(l.id, 'line-opacity', isDay ? 0.45 : 0.3);
-    }
-
-    /* Place labels for other towns are noise at campus scale. */
-    if (l.type === 'symbol' && /place|country|state|continent/.test(l.id)) {
-      map.setLayoutProperty(l.id, 'visibility', 'none');
-    }
-
-    /* The field itself. */
-    if (l.type === 'background') {
-      map.setPaintProperty(l.id, 'background-color', isDay ? '#cdd3cb' : COLOUR.ground);
-    }
-  });
-}
-  map.on('load', async () => {
-    progress('Reading the campus');
-    flattenBasemap();
+    map = new mapboxgl.Map({
+      container: mapContainer,
+      accessToken: window.MAPBOX_ACCESS_TOKEN,
+      style: STANDARD_STYLE,
+      center: RIT,
+      zoom: reduced ? 15.4 : 10.2,
+      bearing: reduced ? -18 : 0,
+      pitch: reduced ? 58 : 0,
+      config: {
+        basemap: {
+          lightPreset: 'night',
+          showPointOfInterestLabels: true,
+          showTransitLabels: true,
+          showLandmarkIcons: true,
+          showLandmarkIconLabels: true
+        }
+      },
+      attributionControl: true,
+      antialias: true
+    });
+    map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    map.addControl(new mapboxgl.ScaleControl({ maxWidth: 120, unit: 'imperial' }), 'bottom-right');
 
     try {
-      const [b, c, life] = await Promise.all([
-        fetch('data/rit_buildings.geojson').then(r => r.json()),
-        fetch('data/campus.json').then(r => r.json()),
-        /* Campus life is a nicety: if it fails, the map still maps. */
-        fetch('data/campus_life.json').then(r => r.json()).catch(() => null)
-      ]);
-      progress('Raising ' + b.features.length + ' buildings');
-      addBuildings(b);
-      progress('Tracing the tunnels');
-      campusCache = c;
-      /* A deliberate handle for the console: this map is a student
-         project and the graph is the interesting part of it. */
-      window.__campus = c;
-      addTunnels(c);
-      wireTrip(c);
-      startLocator(c);
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          map.off('load', onLoad);
+          map.off('error', onError);
+          reject(new Error('Timed out waiting for the Mapbox map style.'));
+        }, 20000);
+        const onLoad = () => {
+          clearTimeout(timeout);
+          map.off('error', onError);
+          resolve();
+        };
+        const onError = event => {
+          if (map.isStyleLoaded()) return;
+          clearTimeout(timeout);
+          map.off('load', onLoad);
+          map.off('error', onError);
+          reject(event.error || new Error('Mapbox could not load its map style.'));
+        };
+        map.once('load', onLoad);
+        map.on('error', onError);
+      });
+    } catch (error) {
+      console.error('Mapbox style failed to load:', error);
+      window.showMapboxError(mapContainer, error);
+      el('ro-sub').textContent = 'Check your Mapbox token and network connection.';
+      ['btn-tunnels', 'btn-spin', 'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-go']
+        .forEach(id => { el(id).disabled = true; });
+      land();
+      return;
+    }
 
-      if (life) {
-        wireLife(life, c);
-      } else {
-        el('btn-life').disabled = true;
-        el('btn-life').title = 'Club and office-hour data failed to load';
+    map.on('error', event => console.error('Mapbox map error:', event.error));
+    map.setConfigProperty('basemap', 'lightPreset', 'night');
+    map.setConfigProperty('basemap', 'showPointOfInterestLabels', true);
+    map.setConfigProperty('basemap', 'showTransitLabels', true);
+    map.setConfigProperty('basemap', 'showLandmarkIcons', true);
+    map.setConfigProperty('basemap', 'showLandmarkIconLabels', true);
+    map.on('moveend', updateBuildingMarkerOffsets);
+
+    descend();
+    progress('Reading the campus');
+
+    try {
+      const responses = await Promise.all([
+        fetch('data/rit_buildings.geojson'),
+        fetch('data/campus.json')
+      ]);
+      if (responses.some(response => !response.ok)) {
+        throw new Error('Campus data request failed.');
       }
-    } catch (err) {
-      /* The map is still a map without our overlays. Say so, do not
-         leave the arrival screen hanging. */
-      console.error('campus data failed to load:', err);
-      el('ro-sub').textContent = 'Campus data unavailable — base map only.';
+      const [buildings, campus] = await Promise.all(responses.map(response => response.json()));
+
+      progress('Loading building names');
+      addBuildings(buildings);
+      progress('Tracing the tunnels');
+      window.__campus = campus;
+      campusData = campus;
+      addTunnels(campusData);
+      wireTrip(campus);
+      startLocator(campus);
+      wireLife(campus);
+    } catch (error) {
+      console.error('Campus data failed to load:', error);
+      el('ro-sub').textContent = 'Campus data unavailable — the Mapbox map is still available.';
     }
 
     wireControls();
@@ -1002,7 +1281,7 @@
     wireRadio();
     wireKonami();
     progress('Ready');
-  });
+  }
 
-  map.on('error', (e) => console.error('maplibre:', e && e.error));
+  boot();
 })();

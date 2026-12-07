@@ -4,26 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NSBEMAPS 3D • RIT Campus</title>
-  <meta name="description" content="A three-dimensional map of the Rochester Institute of Technology campus, with the heated tunnel network, built by NSBE RIT Chapter #103." />
+  <meta name="description" content="A Mapbox-powered 3D campus explorer for the Rochester Institute of Technology, with routes and the heated tunnel network, built by NSBE RIT Chapter #103." />
 
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.css" />
+  <link rel="preconnect" href="https://api.mapbox.com" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" />
-
   <style>
     :root {
-      --bg-black: #060806;
-      --surface-1: #0a0d0a;
-      --surface-2: #111611;
-      --surface-3: #171e17;
+     --bg-black: #030403;
+      --surface-1: #070907;
+      --surface-2: #0d110d;
+      --surface-3: #131813;
 
-      --nsbe-green: #00ff66;
+      --nsbe-green: #00b84d;
       --nsbe-red:   #ff2a4b;
       --nsbe-white: #ffffff;
 
-      --text-main:  #f4f6f4;
-      --text-muted: #a9b5a9;
+      --text-main:  #d8dfd9;
+      --text-muted: #7c8a7e;
 
       --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 
@@ -85,11 +85,94 @@
       background-color: var(--bg-black);
     }
 
-    .maplibregl-ctrl-attrib {
-      font-size: 11px;
-      background: rgba(6, 8, 6, 0.75) !important;
+    .mapbox-load-error {
+      position: fixed;
+      z-index: 100;
+      top: max(96px, calc(86px + env(safe-area-inset-top)));
+      left: 50%;
+      width: min(560px, calc(100vw - 32px));
+      padding: 14px 18px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(255, 42, 75, 0.45);
+      border-radius: var(--radius-lg);
+      background: var(--surface-1);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
     }
-    .maplibregl-ctrl-attrib a { color: var(--text-muted) !important; }
+
+    .mapboxgl-ctrl-group {
+      overflow: hidden;
+      border: 1px solid rgba(216, 223, 217, 0.22) !important;
+      border-radius: 8px !important;
+      background: rgba(7, 9, 7, 0.94) !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    .mapboxgl-ctrl-group button {
+      background-color: transparent !important;
+      filter: invert(1);
+    }
+
+    .mapboxgl-ctrl-scale {
+      border-color: rgba(216, 223, 217, 0.6) !important;
+      background: rgba(7, 9, 7, 0.82) !important;
+      color: var(--text-main) !important;
+      text-shadow: none !important;
+    }
+
+    .portal-marker-3d {
+      display: block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #d8dfd9;
+      border-radius: 50%;
+      background: var(--nsbe-green);
+      box-shadow: 0 0 0 4px rgba(0, 255, 102, 0.22);
+    }
+
+    .map-data-attribution {
+      position: fixed;
+      z-index: 10;
+      left: 24px;
+      bottom: 136px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: rgba(6, 8, 6, 0.82);
+      color: #d8dfd9;
+      font-size: 11px;
+    }
+
+    .map-data-attribution a { text-decoration: underline; }
+
+    .building-initial-marker {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 20px;
+      min-height: 16px;
+      padding: 2px 5px;
+      border: 1px solid rgba(250, 149, 110, 0.72);
+      border-radius: 6px;
+      background: rgba(9, 13, 10, 0.92);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      color: #fff4ed;
+      font: 600 9px/1 var(--font-sans);
+      letter-spacing: 0.055em;
+      text-align: center;
+      white-space: nowrap;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .building-initial-marker::before {
+      content: "";
+      width: 3px;
+      height: 3px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #fa956e;
+    }
 
     /* ═══════════════════════════════════════════════════════════════
        ARRIVAL — black, the logo, then down through the clouds.
@@ -179,15 +262,75 @@
     /* ═══════════════════════════════════════════════════════════════
        CHROME — a plain bar, no glass, no floating pills.
        ═══════════════════════════════════════════════════════════════ */
+    .map-data-attribution {
+      left: max(210px, calc(10px + env(safe-area-inset-left)));
+      bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
+    .prototype-strip {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 21;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--bg-black);
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.015em;
+      opacity: 0;
+      transform: translateY(-100%);
+      pointer-events: none;
+    }
+
+    .prototype-strip.is-in {
+      opacity: 1;
+      transform: none;
+      transition: opacity 0.6s var(--ease-reveal), transform 0.6s var(--ease-reveal);
+    }
+
+    .prototype-line {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .prototype-badge {
+      flex: 0 0 auto;
+      padding: 3px 8px;
+      border: 1px solid rgba(255, 42, 75, 0.45);
+      border-radius: 999px;
+      color: #ff657b;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+    }
+
+    .prototype-context {
+      flex: 0 0 auto;
+      color: var(--nsbe-green);
+      font: 11px var(--font-mono);
+    }
+
     .topbar {
       position: fixed;
-      top: 0; left: 0; right: 0;
+      top: 34px; left: 0; right: 0;
       z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
-      padding: 14px 24px;
+      gap: 16px;
+      min-height: 52px;
+      padding: 7px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       background-color: var(--bg-black);
       opacity: 0;
       transform: translateY(-100%);
@@ -199,27 +342,37 @@
       transition: opacity 0.7s var(--ease-reveal), transform 0.7s var(--ease-reveal);
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { height: 24px; width: auto; display: block; }
+    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .brand img { height: 22px; width: auto; display: block; }
+    .brand img + img { height: 21px; }
+    .brand-copy { display: grid; gap: 2px; min-width: 0; }
 
     .brand-name {
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 600;
       letter-spacing: -0.01em;
       white-space: nowrap;
     }
     .brand-name span { color: var(--nsbe-green); }
 
-    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .brand-sub {
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
 
+    .topbar-actions { display: flex; align-items: center; gap: 6px; }
     .pill {
-      font-size: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
       font-weight: 500;
       color: var(--text-muted);
-      padding: 8px 14px;
+      padding: 6px 10px;
       border-radius: var(--radius-pill);
       white-space: nowrap;
-      background-color: transparent;
+      background-color: rgba(255, 255, 255, 0.025);
       transition: background-color var(--dur-fast) var(--ease-smooth),
                   color var(--dur-fast) var(--ease-smooth),
                   transform var(--dur-press) var(--ease-smooth);
@@ -236,24 +389,26 @@
     }
 
     .pill-solid {
-      background-color: var(--nsbe-white);
+      border-color: transparent;
+      background-color: #d8dfd9;
       color: #080a08;
       font-weight: 600;
     }
-    .pill-solid:hover { background-color: #ededed; }
+    .pill-solid:hover { background-color: #ededed; color: #080a08; }
 
     /* ═══════════════════════════════════════════════════════════════
        READOUT — what the map knows, in the corner.
        ═══════════════════════════════════════════════════════════════ */
     .readout {
       position: fixed;
-      left: 24px;
-      bottom: 24px;
+      left: 15px;
+      bottom: 82px;
       z-index: 20;
       background-color: var(--surface-1);
       border-radius: var(--radius-lg);
-      padding: 20px 24px;
-      min-width: 240px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 16px;
+      min-width: 210px;
       max-width: min(360px, calc(100vw - 48px));
       opacity: 0;
       transform: translateY(16px);
@@ -267,24 +422,87 @@
     }
 
     .readout-title {
-      font-size: 22px;
+      font-size: 16px;
       font-weight: 600;
       letter-spacing: -0.02em;
       line-height: 1.2;
       margin-bottom: 6px;
     }
 
-    .readout-sub { font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+    .readout-sub { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 
-    .readout-stats {
+    /* ═══════════════════════════════════════════════════════════════
+       CAMPUSGROUPS — live RIT events.
+       ═══════════════════════════════════════════════════════════════ */
+    .life {
+      position: fixed;
+      right: 24px;
+      top: 98px;
+      z-index: 22;
+      width: min(390px, calc(100vw - 48px));
+      max-height: calc(100vh - 200px);
       display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      margin-top: 16px;
+      flex-direction: column;
+      background-color: var(--surface-1);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.4s var(--ease-smooth), transform 0.5s var(--ease-reveal);
     }
 
-    .stat-label { font-size: 13px; color: var(--text-muted); margin-bottom: 2px; }
-    .stat-value { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .life[hidden] { display: none; }
+    .life.is-open { opacity: 1; transform: none; }
+    .life-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .life-heading { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+    .life-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+    }
+    .life-close:hover { background-color: var(--surface-2); color: var(--text-main); }
+    .life-schedule { display: inline-block; font-size: 13px; color: var(--text-muted); margin: 4px 0 14px; }
+    .life-schedule:hover { color: var(--text-main); }
+    .life-search {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-main);
+      background-color: var(--surface-2);
+      border: 1px solid transparent;
+      border-radius: var(--radius-lg);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .life-search::placeholder { color: var(--text-muted); }
+    .life-search:focus-visible { border-color: var(--nsbe-green); outline: none; }
+    .life-list { list-style: none; overflow-y: auto; flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px; }
+    .life-row { padding: 13px 0; }
+    .life-row + .life-row { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+    .life-title { font-size: 15px; font-weight: 600; line-height: 1.4; }
+    .life-when, .life-sub { font-size: 13px; color: var(--text-muted); line-height: 1.45; margin-top: 5px; }
+    .life-empty { font-size: 13px; color: var(--text-muted); padding: 18px 0; }
+    .life-actions { display: flex; gap: 8px; margin-top: 9px; }
+    .life-link, .life-go, .life-more {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      background-color: var(--surface-2);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    .life-link:hover, .life-go:hover, .life-more:hover { background-color: var(--nsbe-green); color: #04120a; }
+    .life-status { font-size: 12px; line-height: 1.4; color: var(--text-muted); margin: 10px 0; }
+    .life-more { align-self: flex-start; }
+
+    @media (max-width: 900px) {
+      .life { left: 16px; right: 16px; top: 112px; width: auto; max-height: calc(100vh - 220px); }
+    }
 
     /* ═══════════════════════════════════════════════════════════════
        LOCATOR — the green ball, and what it becomes.
@@ -350,13 +568,15 @@
        ═══════════════════════════════════════════════════════════════ */
     .trip {
       position: fixed;
-      left: 24px;
-      top: 76px;
+      left: 15px;
+      top: 98px;
       z-index: 20;
-      width: min(330px, calc(100vw - 48px));
+      width: min(270px, calc(100vw - 30px));
+      border: 1px solid rgba(255, 255, 255, 0.08);
       background-color: var(--surface-1);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
       border-radius: var(--radius-lg);
-      padding: 20px;
+      padding: 14px;
       opacity: 0;
       transform: translateY(14px);
     }
@@ -368,23 +588,75 @@
                   transform 0.8s var(--ease-reveal) 0.25s;
     }
 
+    .trip-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .trip-head {
-      font-size: 17px;
+      font-size: 14px;
       font-weight: 600;
       letter-spacing: -0.01em;
       margin-bottom: 14px;
     }
 
-    .trip-from {
+    .trip-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 5px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-pill);
+      background-color: var(--surface-2);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .trip-summary { display: none; }
+    .trip.is-minimized { padding: 12px 14px; }
+    .trip.is-minimized .trip-head { display: none; }
+    .trip.is-minimized .trip-summary {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text-main);
       font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .trip.is-minimized .trip-content { display: none; }
+
+    .trip-from {
+      font-size: 12px;
       color: var(--text-muted);
-      margin-bottom: 12px;
+      margin-bottom: 9px;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
     .trip-from b { color: var(--text-main); font-weight: 500; }
+
+    .location-retry {
+      flex: 0 0 auto;
+      margin-left: auto;
+      padding: 3px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-pill);
+      background-color: var(--surface-2);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .location-retry[hidden] { display: none; }
 
     .trip-dot {
       width: 9px; height: 9px;
@@ -397,28 +669,28 @@
     .trip select {
       width: 100%;
       font-family: inherit;
-      font-size: 15px;
+      font-size: 13px;
       color: var(--text-main);
       background-color: var(--surface-2);
       border: 1px solid transparent;
       border-radius: var(--radius-lg);
-      padding: 11px 13px;
-      margin-bottom: 12px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
       cursor: pointer;
     }
 
     .trip select:focus-visible { border-color: var(--nsbe-green); }
 
-    .trip-modes { display: flex; gap: 4px; margin-bottom: 14px; }
+    .trip-modes { display: flex; gap: 4px; margin-bottom: 10px; }
 
     .mode {
       flex: 1;
-      font-size: 13px;
+      font-size: 11px;
       font-weight: 500;
       color: var(--text-muted);
       background-color: var(--surface-2);
       border-radius: var(--radius-lg);
-      padding: 9px 6px;
+      padding: 8px 6px;
       text-align: center;
       transition: background-color var(--dur-fast) var(--ease-smooth),
                   color var(--dur-fast) var(--ease-smooth),
@@ -435,12 +707,12 @@
 
     .trip-go {
       width: 100%;
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 600;
       color: #080a08;
       background-color: var(--nsbe-white);
       border-radius: var(--radius-pill);
-      padding: 12px;
+      padding: 10px;
       transition: background-color var(--dur-fast) var(--ease-smooth),
                   transform var(--dur-press) var(--ease-smooth);
     }
@@ -448,19 +720,19 @@
     .trip-go:hover { background-color: #ededed; }
     .trip-go:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .trip-result { margin-top: 16px; display: none; }
+    .trip-result { margin-top: 12px; display: none; }
     .trip-result.is-shown { display: block; }
 
     .trip-figures { display: flex; gap: 18px; margin-bottom: 12px; }
-    .trip-fig-label { font-size: 13px; color: var(--text-muted); }
+    .trip-fig-label { font-size: 11px; color: var(--text-muted); }
     .trip-fig-value {
-      font-size: 19px; font-weight: 600;
+      font-size: 16px; font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
     .trip-steps {
       list-style: none;
-      font-size: 14px;
+      font-size: 12px;
       line-height: 1.5;
       color: var(--text-main);
       max-height: 180px;
@@ -477,7 +749,7 @@
       background-color: var(--nsbe-green);
     }
 
-    .trip-note { font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+    .trip-note { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
 
     body.is-day .trip-go { background-color: #0d120f; color: #fff; }
     body.is-day .trip-go:hover { background-color: #26302a; }
@@ -543,196 +815,19 @@
     #reveal-word { font-size: 14px; color: var(--text-muted); }
 
     /* ═══════════════════════════════════════════════════════════════
-       CAMPUS LIFE — clubs and office hours, right-hand column.
-       ═══════════════════════════════════════════════════════════════ */
-    .life {
-      position: fixed;
-      right: 24px;
-      top: 76px;
-      z-index: 22;
-      width: min(360px, calc(100vw - 48px));
-      max-height: calc(100vh - 200px);
-      display: flex;
-      flex-direction: column;
-      background-color: var(--surface-1);
-      border-radius: var(--radius-lg);
-      padding: 20px;
-      opacity: 0;
-      transform: translateY(-10px);
-      transition: opacity 0.4s var(--ease-smooth), transform 0.5s var(--ease-reveal);
-    }
-
-    .life.is-open { opacity: 1; transform: none; }
-
-    .life-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-
-    .life-heading {
-      font-size: 19px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-
-    .life-close {
-      width: 28px; height: 28px;
-      border-radius: 50%;
-      color: var(--text-muted);
-      display: grid;
-      place-items: center;
-      transition: background-color var(--dur-fast) var(--ease-smooth),
-                  color var(--dur-fast) var(--ease-smooth);
-    }
-    .life-close:hover { background-color: var(--surface-2); color: var(--text-main); }
-
-    .life-search {
-      width: 100%;
-      font-family: inherit;
-      font-size: 15px;
-      color: var(--text-main);
-      background-color: var(--surface-2);
-      border: 1px solid transparent;
-      border-radius: var(--radius-lg);
-      padding: 11px 13px;
-      margin-bottom: 10px;
-    }
-    .life-search::placeholder { color: var(--text-muted); }
-    .life-search:focus-visible { border-color: var(--nsbe-green); outline: none; }
-
-    .life-filters { display: flex; gap: 4px; margin-bottom: 14px; }
-
-    .life-filter {
-      flex: 1;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-muted);
-      background-color: var(--surface-2);
-      border-radius: var(--radius-lg);
-      padding: 8px 6px;
-      transition: background-color var(--dur-fast) var(--ease-smooth),
-                  color var(--dur-fast) var(--ease-smooth),
-                  transform var(--dur-press) var(--ease-smooth);
-    }
-
-    .life-filter[aria-pressed="true"] {
-      background-color: var(--nsbe-green);
-      color: #04120a;
-      font-weight: 600;
-    }
-
-    .life-list {
-      list-style: none;
-      overflow-y: auto;
-      flex: 1;
-      min-height: 0;
-      margin: 0 -6px;
-      padding: 0 6px;
-    }
-
-    .life-row { padding: 14px 0; }
-    .life-row + .life-row { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
-
-    .life-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 4px;
-    }
-
-    .life-title {
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      min-width: 0;
-    }
-
-    .life-when {
-      font-size: 13px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      flex: 0 0 auto;
-    }
-
-    /* Three states worth distinguishing: it is running, it is about to,
-       or it is some other day. Anything more is noise. */
-    .life-when.is-now {
-      color: #04120a;
-      background-color: var(--nsbe-green);
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: var(--radius-pill);
-    }
-    .life-when.is-soon { color: var(--nsbe-green); font-weight: 600; }
-    .life-when.is-today { color: var(--text-main); }
-
-    .life-sub {
-      font-size: 14px;
-      color: var(--text-muted);
-      line-height: 1.45;
-      margin-bottom: 10px;
-    }
-
-    .life-go {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-main);
-      background-color: var(--surface-2);
-      border-radius: var(--radius-pill);
-      padding: 7px 14px;
-      transition: background-color var(--dur-fast) var(--ease-smooth),
-                  color var(--dur-fast) var(--ease-smooth),
-                  transform var(--dur-press) var(--ease-smooth);
-    }
-    .life-go:hover { background-color: var(--nsbe-green); color: #04120a; }
-
-    .life-empty { font-size: 14px; color: var(--text-muted); padding: 18px 0; }
-
-    .life-warning {
-      font-size: 12px;
-      line-height: 1.45;
-      color: var(--text-muted);
-      margin-top: 14px;
-      padding-top: 12px;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-    }
-
-    /* On a public URL this notice is load-bearing, so it gets the full
-       ink rather than the muted grey the rest of the footnote uses. */
-    .life-warning strong { color: var(--text-main); font-weight: 600; }
-
-    body.is-day .life-filter[aria-pressed="true"],
-    body.is-day .life-when.is-now { background-color: #0d7a3a; color: #fff; }
-    body.is-day .life-when.is-soon { color: #0d7a3a; }
-    body.is-day .life-go:hover { background-color: #0d7a3a; color: #fff; }
-    body.is-day .life-row + .life-row,
-    body.is-day .life-warning { box-shadow: inset 0 1px 0 rgba(0,0,0,0.10); }
-
-    /* On a phone the two columns cannot coexist; the panel takes over. */
-    @media (max-width: 900px) {
-      .life {
-        left: 16px; right: 16px; top: 112px;
-        width: auto;
-        max-height: calc(100vh - 220px);
-      }
-    }
-
-    /* ═══════════════════════════════════════════════════════════════
        WITR 89.7 — the campus station, bottom right.
        ═══════════════════════════════════════════════════════════════ */
     .radio {
       position: fixed;
-      right: 24px;
-      bottom: 116px;          /* clear of MapLibre's own controls */
+      left: max(20px, env(safe-area-inset-left));
+      bottom: max(20px, env(safe-area-inset-bottom));
       z-index: 20;
       display: flex;
       align-items: center;
-      gap: 12px;
-      max-width: min(330px, calc(100vw - 48px));
-      padding: 10px 16px 10px 10px;
+      gap: 8px;
+      max-width: min(250px, calc(100vw - 40px));
+      padding: 5px 10px 5px 5px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       background-color: var(--surface-1);
       border-radius: var(--radius-pill);
       opacity: 0;
@@ -748,8 +843,8 @@
 
     .radio-play {
       flex: 0 0 auto;
-      width: 36px;
-      height: 36px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       background-color: var(--nsbe-white);
       color: #080a08;
@@ -759,7 +854,7 @@
                   transform var(--dur-press) var(--ease-smooth);
     }
 
-    .radio-play:hover { background-color: #ededed; }
+    .radio-play:hover { background-color: #ededed; color: #080a08; }
 
     /* One icon at a time, swapped by state rather than by rebuilding. */
     .radio .icon-pause { display: none; }
@@ -770,10 +865,10 @@
 
     .radio-line { display: flex; align-items: center; gap: 8px; }
 
-    .radio-call { font-size: 14px; font-weight: 600; white-space: nowrap; }
+    .radio-call { font-size: 11px; font-weight: 600; white-space: nowrap; }
 
     .radio-live {
-      font-size: 13px;
+      font-size: 11px;
       color: var(--text-muted);
       white-space: nowrap;
       overflow: hidden;
@@ -783,7 +878,7 @@
     .radio.is-playing .radio-live { color: var(--nsbe-green); }
 
     .radio-track {
-      font-size: 13px;
+      font-size: 11px;
       color: var(--text-muted);
       white-space: nowrap;
       overflow: hidden;
@@ -834,13 +929,9 @@
     body.is-day .radio.is-playing .radio-live,
     body.is-day .radio-eq i { color: #0d7a3a; background-color: #0d7a3a; }
 
-    body.is-day .maplibregl-ctrl-attrib {
-      background: rgba(255, 255, 255, 0.85) !important;
-    }
-
     /* The whole page changes field, so the change is a transition, not a
        flash. */
-    body, .topbar, .readout, .radio, .pill, .radio-play {
+    body, .prototype-strip, .topbar, .readout, .radio, .pill, .radio-play {
       transition: background-color 0.5s var(--ease-smooth),
                   color 0.5s var(--ease-smooth);
     }
@@ -881,10 +972,153 @@
     }
 
     @media (max-width: 720px) {
-      .topbar { padding: 12px 16px; gap: 12px; }
-      .brand-name { font-size: 14px; }
-      .readout { left: 16px; right: 16px; bottom: 16px; padding: 16px 18px; }
-      .pill { padding: 7px 11px; font-size: 13px; }
+      .map-data-attribution {
+        left: max(10px, env(safe-area-inset-left));
+      }
+
+      .prototype-strip {
+        top: env(safe-area-inset-top);
+        height: 30px;
+        padding: 0 10px;
+      }
+
+      .prototype-line { font-size: 11px; }
+      .prototype-context { font-size: 11px; }
+
+      .topbar {
+        top: calc(30px + env(safe-area-inset-top));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        justify-content: stretch;
+        gap: 4px;
+        padding: 6px 8px 2px;
+      }
+
+      .brand { gap: 5px; }
+      .brand img { height: 18px; }
+      .brand img + img { height: 21px; }
+      .brand-name { font-size: 12px; }
+      .brand-sub { font-size: 11px; }
+
+      .topbar-actions {
+        width: 100%;
+        max-width: 100%;
+        gap: 3px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        padding: 1px 0 2px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .topbar-actions::-webkit-scrollbar { display: none; }
+      .pill { flex: 0 0 auto; min-height: 36px; padding: 5px 8px; font-size: 11px; }
+
+      .trip {
+        top: auto;
+        right: 8px;
+        bottom: calc(132px + env(safe-area-inset-bottom));
+        left: 8px;
+        width: auto;
+        max-height: min(38vh, 320px);
+        max-height: min(38dvh, 320px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .trip-head { margin-bottom: 8px; font-size: 14px; }
+      .trip-toggle {
+        min-height: 32px;
+        padding: 5px 9px;
+        font-size: 11px;
+      }
+      .trip.is-minimized {
+        max-height: none;
+        overflow: visible;
+        padding: 8px 10px;
+      }
+      .trip.is-minimized .trip-summary {
+        font-size: 12px;
+      }
+      .trip-from { margin-bottom: 7px; font-size: 12px; }
+      .trip select { min-height: 42px; margin-bottom: 7px; padding: 9px 11px; font-size: 16px; }
+      .trip-modes { margin-bottom: 8px; }
+      .mode { min-height: 36px; padding: 7px 4px; font-size: 12px; }
+      .trip-go { min-height: 40px; padding: 10px; font-size: 14px; }
+      .trip-result { margin-top: 10px; }
+      .trip-steps { max-height: 80px; font-size: 13px; }
+
+      .readout { display: none; }
+
+      .radio {
+        top: calc(126px + env(safe-area-inset-top));
+        right: 10px;
+        left: auto;
+        bottom: auto;
+        max-width: none;
+        padding: 4px;
+        gap: 0;
+        border-radius: 50%;
+      }
+      .radio-play { width: 36px; height: 36px; }
+      .radio-meta, .radio-eq { display: none; }
+
+      .life {
+        top: calc(126px + env(safe-area-inset-top));
+        right: 6px;
+        bottom: max(6px, env(safe-area-inset-bottom));
+        left: 6px;
+        width: auto;
+        max-height: none;
+        padding: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+      }
+
+      .life-heading { font-size: 16px; }
+      .life-close { width: 40px; height: 40px; }
+      .life-schedule { margin: 3px 0 10px; font-size: 12px; }
+      .life-search { min-height: 40px; margin-bottom: 8px; padding: 8px 10px; font-size: 16px; }
+      .life-list { -webkit-overflow-scrolling: touch; }
+      .life-row { padding: 9px 0; }
+      .life-title { font-size: 14px; }
+      .life-when, .life-sub { margin-top: 4px; font-size: 12px; }
+      .life-empty { padding: 14px 0; }
+      .life-actions { gap: 6px; margin-top: 7px; }
+      .life-link, .life-go, .life-more { min-height: 38px; padding: 6px 10px; font-size: 11px; }
+      .life-status { margin: 8px 0; font-size: 11px; }
+
+    }
+
+    @media (max-width: 480px) {
+      .topbar {
+        padding-right: 6px;
+        padding-left: 6px;
+      }
+
+      .brand { gap: 4px; }
+      .brand img { height: 16px; }
+      .brand img + img { height: 18px; }
+      .brand-name { font-size: 11px; }
+      .brand-sub { font-size: 11px; }
+      .topbar-actions { gap: 2px; }
+      .pill { min-height: 34px; padding: 4px 7px; font-size: 11px; }
+
+      .trip {
+        right: 6px;
+        left: 6px;
+        padding: 8px;
+      }
+
+      .trip-head { font-size: 13px; }
+      .trip select { margin-bottom: 6px; }
+      .mode { min-height: 34px; }
+      .trip-go { min-height: 38px; }
+      .building-initial-marker { min-width: 18px; padding: 1px 4px; font-size: 8px; }
     }
 
     /* Reduced motion: the arrival still happens, it just does not fly. */
@@ -897,22 +1131,37 @@
 </head>
 <body>
 
-  <div id="map" role="application" aria-label="Three-dimensional map of the RIT campus"></div>
+  <div id="map" role="application" aria-label="Mapbox 3D view of the RIT campus"></div>
+  <div class="map-data-attribution">
+    Building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
+  </div>
 
   <!-- ── Chrome ─────────────────────────────────────────────────── -->
+  <div class="prototype-strip" id="prototype-strip">
+    <div class="prototype-line">
+      <span class="prototype-badge">PROTOTYPE v0.9</span>
+      <span>NSBEMAPS / Experimental Campus Cartography / Rochester Institute of Technology</span>
+    </div>
+    <span class="prototype-context">RIT CAMPUS · 3D</span>
+  </div>
+
   <header class="topbar" id="topbar">
     <div class="brand">
       <img src="assets/nsbe_logo.svg" alt="" />
       <img src="assets/rit_logo.svg" alt="" />
-      <div class="brand-name">NSBE<span>MAPS</span> 3D</div>
+      <div class="brand-copy">
+        <div class="brand-name">NSBE<span>MAPS</span></div>
+        <div class="brand-sub">Rochester Institute of Technology Chapter</div>
+      </div>
     </div>
 
-    <nav class="topbar-actions">
+    <nav class="topbar-actions" id="topbar-actions">
       <button class="pill" id="btn-life" aria-pressed="false">What's on</button>
       <button class="pill" id="btn-tunnels" aria-pressed="false">Tunnels</button>
-      <button class="pill" id="btn-spin" aria-pressed="false" title="Orbit the campus">Orbit</button>
+      <button class="pill" id="btn-spin" aria-pressed="false" title="Rotate the campus">Rotate</button>
       <button class="pill" id="btn-daylight" aria-pressed="false">Day</button>
-      <button class="pill" id="btn-labels" aria-pressed="true">Labels</button>
+      <button class="pill" id="btn-satellite" aria-pressed="false" title="Toggle satellite imagery">Satellite</button>
+      <button class="pill" id="btn-labels" aria-pressed="false">Labels</button>
       <button class="pill" id="btn-reset">Recenter</button>
       <a href="hub.html" class="pill pill-solid">Chapter Hub</a>
     </nav>
@@ -920,46 +1169,58 @@
 
   <!-- ── Trip ───────────────────────────────────────────────────── -->
   <aside class="trip" id="trip">
-    <div class="trip-head">Where to?</div>
-
-    <div class="trip-from" id="trip-from">
-      <span class="trip-dot"></span>
-      <span>From <b id="trip-origin">locating you…</b></span>
+    <div class="trip-titlebar">
+      <div class="trip-head">Where to?</div>
+      <div class="trip-summary" id="trip-summary" aria-live="polite"></div>
+      <button class="trip-toggle" id="trip-toggle" type="button"
+              aria-controls="trip-content" aria-expanded="true">Minimize</button>
     </div>
 
-    <label class="sr-only" for="trip-dest">Destination</label>
-    <select id="trip-dest">
-      <option value="">Choose a destination</option>
-    </select>
-
-    <div class="trip-modes" role="group" aria-label="How do you want to go?">
-      <button class="mode" id="mode-comfort" aria-pressed="true"
-              title="Stay inside: tunnels and corridors, for when it is cold">Inside</button>
-      <button class="mode" id="mode-best" aria-pressed="false"
-              title="A mix of inside and out">Balanced</button>
-      <button class="mode" id="mode-fastest" aria-pressed="false"
-              title="The shortest line, whatever the weather">Shortest</button>
-    </div>
-
-    <button class="trip-go" id="trip-go" disabled>Find the way</button>
-
-    <div class="trip-result" id="trip-result">
-      <div class="trip-figures">
-        <div>
-          <div class="trip-fig-label">Walk</div>
-          <div class="trip-fig-value" id="trip-mins">—</div>
-        </div>
-        <div>
-          <div class="trip-fig-label">Distance</div>
-          <div class="trip-fig-value" id="trip-dist">—</div>
-        </div>
-        <div>
-          <div class="trip-fig-label">Outside</div>
-          <div class="trip-fig-value" id="trip-exposed">—</div>
-        </div>
+    <div class="trip-content" id="trip-content">
+      <div class="trip-from" id="trip-from">
+        <span class="trip-dot"></span>
+        <span>From <b id="trip-origin">locating you…</b></span>
+        <button class="location-retry" id="location-retry" type="button"
+                aria-label="Retry location search" hidden>Retry</button>
       </div>
-      <ol class="trip-steps" id="trip-steps"></ol>
-      <div class="trip-note" id="trip-note"></div>
+
+      <label class="sr-only" for="trip-origin-select">Starting location</label>
+      <select id="trip-origin-select" hidden>
+        <option value="">Choose your starting location</option>
+      </select>
+
+      <label class="sr-only" for="trip-dest">Destination</label>
+      <select id="trip-dest">
+        <option value="">Choose a destination</option>
+      </select>
+
+      <div class="trip-modes" role="group" aria-label="How do you want to go?">
+        <button class="mode" id="mode-comfort" aria-pressed="true"
+                title="Stay inside: tunnels and corridors, for when it is cold">Inside</button>
+        <button class="mode" id="mode-best" aria-pressed="false"
+                title="A mix of inside and out">Balanced</button>
+      </div>
+
+      <button class="trip-go" id="trip-go" disabled>Find the way</button>
+
+      <div class="trip-result" id="trip-result">
+        <div class="trip-figures">
+          <div>
+            <div class="trip-fig-label">Walk</div>
+            <div class="trip-fig-value" id="trip-mins">—</div>
+          </div>
+          <div>
+            <div class="trip-fig-label">Distance</div>
+            <div class="trip-fig-value" id="trip-dist">—</div>
+          </div>
+          <div>
+            <div class="trip-fig-label">Outside</div>
+            <div class="trip-fig-value" id="trip-exposed">—</div>
+          </div>
+        </div>
+        <ol class="trip-steps" id="trip-steps"></ol>
+        <div class="trip-note" id="trip-note"></div>
+      </div>
     </div>
   </aside>
 
@@ -967,16 +1228,25 @@
   <aside class="readout" id="readout">
     <div class="readout-title" id="ro-title">Rochester Institute of Technology</div>
     <div class="readout-sub" id="ro-sub">Henrietta, New York. Hover a building to read it.</div>
-    <div class="readout-stats">
-      <div>
-        <div class="stat-label">Buildings</div>
-        <div class="stat-value" id="ro-count">—</div>
-      </div>
-      <div>
-        <div class="stat-label">Tunnel mapped</div>
-        <div class="stat-value" id="ro-tunnel">—</div>
-      </div>
+  </aside>
+
+  <!-- ── RIT CampusGroups events ────────────────────────────────── -->
+  <aside class="life" id="life" aria-label="RIT events" hidden>
+    <div class="life-top">
+      <div class="life-heading">What's on</div>
+      <button class="life-close" id="life-close" aria-label="Close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
+    <a class="life-schedule" href="https://campusgroups.rit.edu/events" target="_blank"
+       rel="noopener noreferrer">Full RIT CampusGroups schedule ↗</a>
+    <label class="sr-only" for="life-q">Search RIT events</label>
+    <input type="search" id="life-q" class="life-search"
+           placeholder="Search events, groups, or locations…" autocomplete="off" />
+    <ol class="life-list" id="life-list" aria-live="polite"></ol>
+    <p class="life-status" id="life-status" role="status" aria-live="polite"></p>
+    <button class="life-more" id="life-more" hidden>Load more events</button>
   </aside>
 
   <!-- ── Arrival ────────────────────────────────────────────────── -->
@@ -1003,36 +1273,6 @@
     </div>
   </div>
 
-  <!-- ── Campus life ────────────────────────────────────────────── -->
-  <aside class="life" id="life" hidden>
-    <div class="life-top">
-      <div class="life-heading">What's on</div>
-      <button class="life-close" id="life-close" aria-label="Close">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-
-    <label class="sr-only" for="life-q">Search clubs and office hours</label>
-    <input type="search" id="life-q" class="life-search"
-           placeholder="Search a club, a name, a course…" autocomplete="off" />
-
-    <div class="life-filters" role="group" aria-label="Filter">
-      <button class="life-filter" data-filter="all" aria-pressed="true">All</button>
-      <button class="life-filter" data-filter="club" aria-pressed="false">Clubs</button>
-      <button class="life-filter" data-filter="faculty" aria-pressed="false">Office hours</button>
-    </div>
-
-    <ol class="life-list" id="life-list"></ol>
-
-    <p class="life-warning">
-      <strong>Placeholder data.</strong> Every club, person and time on this list
-      is fictional — invented to build and demonstrate the feature. Real RIT
-      schedules go here once the chapters confirm them. Do not turn up anywhere
-      on the strength of this.
-    </p>
-  </aside>
-
   <!-- ── WITR 89.7 ──────────────────────────────────────────────── -->
   <aside class="radio" id="radio" hidden>
     <button class="radio-play" id="radio-play" aria-label="Play WITR 89.7 FM">
@@ -1056,7 +1296,9 @@
   <div id="balloons"><canvas></canvas></div>
   <div class="konami-note" id="konami-note">Go Tigers.</div>
 
-  <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+  <script src="js/mapbox-config.js"></script>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.js"></script>
+  <script src="js/mapbox-loader.js"></script>
   <script src="js/clouds.js"></script>
   <script src="js/ritchie.js"></script>
   <script src="js/locator.js"></script>

@@ -126,7 +126,7 @@
     host.appendChild(tiger);
 
     this.host = host;
-    this.marker = new maplibregl.Marker({ element: host, anchor: 'center' });
+    this.marker = null;
   }
 
   Locator.prototype.start = function () {
@@ -146,8 +146,17 @@
         const first = !this.coords;
         this.coords = lngLat;
 
-        this.marker.setLngLat(lngLat);
-        if (first) this.marker.addTo(this.map);
+        if (!this.marker) {
+          this.marker = new mapboxgl.Marker({
+            element: this.host,
+            anchor: 'center',
+            offset: [0, -9]
+          })
+            .setLngLat(lngLat)
+            .addTo(this.map);
+        } else {
+          this.marker.setLngLat(lngLat);
+        }
 
         this.host.classList.add('is-live');
         this.onMove(lngLat, pos.coords.accuracy, first);

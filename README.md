@@ -30,24 +30,35 @@ you 318 m fully exposed, or 579 m entirely under cover, and let you pick.
 
 ## What is in it
 
-- **277 buildings** extruded from OpenStreetMap, flat and toy-like, on a dark
-  board or a pale one.
+- **277 building records** from OpenStreetMap, rendered as extruded 3D
+  buildings with campus labels.
 - **A routing graph** of 40 nodes and 49 edges, surveyed on foot by students.
   Every edge knows whether it is outdoors, indoors, a tunnel or a portal.
+- **Mapbox GL JS styling** with a day/night Mapbox Standard toggle, plus
+  app-owned route and tunnel overlays. Native POI, transit, and landmark
+  icons are enabled where Mapbox's map data provides them.
 - **Three ways to travel**: shortest, balanced, or inside. Nine of eighteen
   destinations take a genuinely different path when you ask to stay in.
 - **Your position** as a green dot that snaps to the nearest graph node.
 - **WITR 89.7**, the student station, streaming live.
-- **A clubs and office-hours panel** — currently placeholder data, see below.
+- **What's on** loads public RIT CampusGroups events and offers a route action
+  when an event location matches a campus destination, including known building
+  abbreviations.
+- **A mobile layout** with swipeable navigation, compact route controls, and a
+  full-height events panel on narrow screens.
 - **An arrival sequence** that falls through cloud onto the campus, and a
   tunnel reveal where a line of red, green and white shatters into the
   network.
 - **The Konami code.** Find out yourself.
 
-Day mode inverts the board — black pieces on paper instead of bone on
-near-black:
+Day mode switches the Mapbox Standard basemap between its day and night
+lighting presets:
 
 ![The same campus in daylight](docs/map-day.jpg)
+
+Use **Satellite** in the 3D header to view Mapbox satellite imagery. Campus
+labels, tunnel overlays, and routes remain visible; switching back restores
+the 3D buildings and current day or night preset.
 
 The arrival: a logo on black, then down through three decks of cloud onto the
 campus.
@@ -61,7 +72,8 @@ the line shatters, and the pieces fly out to exactly where the tunnels are.
 
 ## Running it
 
-No build step, no dependencies, no API keys. It is static files.
+The site is static and has no build step. Both map views require a Mapbox
+public access token.
 
 ```bash
 git clone https://github.com/<owner>/nsbe-maps.git
@@ -69,7 +81,14 @@ cd nsbe-maps
 python3 -m http.server 8787
 ```
 
-Then open <http://localhost:8787/mapa3d.html>.
+Before opening the site, set `MAPBOX_ACCESS_TOKEN` in `js/mapbox-config.js` to
+a public Mapbox token (a `pk.` token) with URL restrictions for the domains
+that host the site, including `localhost` for local development. This token
+is visible in the browser; restrict its allowed URLs in Mapbox and never use a
+secret `sk.` token in client code.
+
+Then open <http://localhost:8787/mapa3d.html> or
+<http://localhost:8787/index.html>.
 
 Geolocation needs a secure context, so the green dot works on `localhost` and
 on https, and nowhere else.
@@ -79,22 +98,27 @@ on https, and nowhere else.
 ```
 mapa3d.html            the 3D map — markup, styles, nothing else
 hub.html               the chapter hub: research, downloads, booking
-index.html             the original Leaflet 2D map, still working
+index.html             the Mapbox 2D campus map
 
-js/map3d.js            wiring: camera, layers, panels, boot
+js/map3d.js            Mapbox map, overlays, panels, and boot
+js/mapbox-map.js       Mapbox-backed 2D map compatibility helpers
+js/mapbox-loader.js    shared Mapbox loader and token error handling
+js/mapbox-config.js    public Mapbox token configuration
 js/routing.js          Dijkstra over the campus graph, with the profiles
 js/locator.js          the GPS dot, and the tiger it becomes
-js/campuslife.js       clubs and office hours, sorted by what is next
+js/campuslife.js       live events from RIT CampusGroups
 js/clouds.js           the three cloud decks you fall through
 js/tunnelreveal.js     logo → line → particles → tunnel network
 js/ritchie.js          the parade balloons
 
-data/                  the campus graph, the buildings, the club list
+data/                  the campus graph and building footprints
 tools/                 fetch and validate the data
 ```
 
-Rendering is [MapLibre GL JS](https://maplibre.org/) over
-[OpenFreeMap](https://openfreemap.org/) tiles. No account, no key, no bill.
+Both pages use [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/). The 3D
+page uses Mapbox Standard, custom GeoJSON building extrusions, and Mapbox
+camera pitch and bearing controls. The 2D page provides Mapbox Standard and
+Satellite Streets basemaps.
 
 ## The data
 
@@ -104,8 +128,10 @@ it.**
 
 The short version: the building footprints are OpenStreetMap under ODbL and
 the attribution must stay on the map; the routing graph is the chapter's own
-work; and every club, professor and meeting time currently shipping is
-fictional placeholder content, clearly labelled in the interface.
+work; and the What's on panel loads current public events directly from RIT
+CampusGroups. Events matched by location name, building code, or known campus
+abbreviation receive a GO action. The older `campus_life.json` sample data is
+fictional and unused.
 
 ## Contributing
 

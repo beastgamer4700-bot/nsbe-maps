@@ -1,178 +1,223 @@
-/* ═══════════════════════════════════════════════════════════════════
-   CAMPUS LIFE — clubs and office hours, and the way to them.
-
-   A list of meetings is only half useful. The half that matters is
-   "it starts in forty minutes and here is how to get there without
-   going outside", so every entry hands its location to the router.
-
-   The data is invented. It says so in the file, it says so on screen,
-   and it says so here: nobody should turn up to a room on its word.
-   ═══════════════════════════════════════════════════════════════════ */
+/* Live event listings from RIT CampusGroups. */
 (function (global) {
   'use strict';
 
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday',
-                'Thursday', 'Friday', 'Saturday'];
+  const EVENTS_URL = 'https://campusgroups.rit.edu/events';
+  const API_URL = 'https://campusgroups.rit.edu/mobile_ws/v17/mobile_events_list';
+  const PAGE_SIZE = 40;
+  const DESTINATION_TYPES = ['building', 'landmark', 'classroom'];
+  const LOCATION_ALIASES = [
+    { pattern: /\b(?:sau|student alumni union)\b/, target: 'student alumni union bldg 04' },
+    { pattern: /\b(?:shed|student hall for exploration)\b/, target: 'the shed makerspace studio' },
+    { pattern: /\b(?:gleason|kate gleason|kgh)\b/, target: 'kate gleason college of engineering bldg 09' },
+    { pattern: /\b(?:golisano|gccis)\b/, target: 'golisano college of computing bldg 70' },
+    { pattern: /\bgosnell\b/, target: 'gosnell hall bldg 08' },
+    { pattern: /\bgannett\b/, target: 'gannett hall bldg 07' },
+    { pattern: /\beastman\b/, target: 'eastman hall bldg 01' },
+    { pattern: /\b(?:gfh|gordon field house)\b/, target: 'gordon field house' },
+    { pattern: /\b(?:residence halls|dorms|dorm quad)\b/, target: 'residence halls dorm quad' }
+  ];
 
-  /* "18:00" → 1080. Comparing minutes-since-midnight beats comparing
-     strings the moment you need "is it on now". */
-  function mins(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
+  function plainText(value) {
+    const markup = String(value || '').replace(/<br\b[^>]*>|<\/(?:p|div|li)\s*>/gi, ' ');
+    const parsed = new DOMParser().parseFromString(markup, 'text/html');
+    return parsed.body.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  function pretty(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    const ampm = h < 12 ? 'am' : 'pm';
-    const hour = h % 12 === 0 ? 12 : h % 12;
-    return m === 0 ? `${hour}${ampm}` : `${hour}:${String(m).padStart(2, '0')}${ampm}`;
+  function field(record, name) {
+    const index = record.fields.split(',').indexOf(name);
+    return index < 0 ? null : record['p' + index];
   }
 
-  /* How far off is this, in days, counting from now? Used for sorting
-     and for the "today / tomorrow / Thursday" label. */
-  function daysAway(day, now) {
-    return (DAYS.indexOf(day) - now.getDay() + 7) % 7;
+  function normalize(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
-  function whenLabel(day, start, end, now) {
-    const away = daysAway(day, now);
-    const nowM = now.getHours() * 60 + now.getMinutes();
+  function findDestination(location, nodes, locationMetadata) {
+    const normalizedLocation = normalize(location);
+    if (normalizedLocation.length < 3) return null;
 
-    if (away === 0) {
-      if (nowM >= mins(start) && nowM < mins(end)) return { text: 'on now', state: 'now' };
-      if (nowM < mins(start)) {
-        const left = mins(start) - nowM;
-        if (left <= 90) return { text: `in ${left} min`, state: 'soon' };
-        return { text: `today, ${pretty(start)}`, state: 'today' };
-      }
-      /* Already finished: the next one is a week out. */
-      return { text: `${day}s, ${pretty(start)}`, state: 'later' };
+    const destinations = Object.keys(nodes)
+      .filter(key => DESTINATION_TYPES.includes(nodes[key].type))
+      .map(key => ({ key, type: nodes[key].type, name: normalize(nodes[key].name) }));
+    const uniqueKey = matches => matches.length === 1 ? matches[0].key : null;
+
+    const roomCode = normalizedLocation.match(/\b(\d{1,2})\s+(\d{3,4})\b/);
+    if (roomCode) {
+      const code = roomCode[1] + ' ' + roomCode[2];
+      const roomMatches = destinations.filter(item => item.type === 'classroom' && item.name.includes(code));
+      const match = uniqueKey(roomMatches);
+      if (match) return match;
     }
-    if (away === 1) return { text: `tomorrow, ${pretty(start)}`, state: 'today' };
-    return { text: `${day}, ${pretty(start)}`, state: 'later' };
-  }
 
-  /* Sort key: things happening now first, then soonest. An entry that
-     has already finished today sorts as seven days out, which is when it
-     actually next happens. */
-  function sortKey(day, start, end, now) {
-    const away = daysAway(day, now);
-    const nowM = now.getHours() * 60 + now.getMinutes();
-    if (away === 0) {
-      if (nowM >= mins(start) && nowM < mins(end)) return -1;      /* live */
-      if (nowM < mins(start)) return mins(start) - nowM;
-      return 7 * 1440;
+    const buildingCode = normalizedLocation.match(/\b(?:bldg|building)\s+(0?\d{1,2})\b/);
+    if (buildingCode) {
+      const code = 'bldg ' + buildingCode[1].padStart(2, '0');
+      const buildingMatches = destinations.filter(item => item.type === 'building' && item.name.includes(code));
+      const match = uniqueKey(buildingMatches);
+      if (match) return match;
     }
-    return away * 1440 + mins(start) - nowM;
+
+    const exact = uniqueKey(destinations.filter(item => item.name === normalizedLocation));
+    if (exact) return exact;
+
+    const directMatches = destinations.filter(item =>
+      item.name.length >= 5 &&
+      (normalizedLocation.includes(item.name) || item.name.includes(normalizedLocation)));
+    const buildingMatches = directMatches.filter(item => item.type === 'building');
+    const directMatch = uniqueKey(buildingMatches) || uniqueKey(directMatches);
+    if (directMatch) return directMatch;
+
+    const locationTokens = new Set(normalizedLocation.split(' '));
+    const acronymMatches = Object.keys(locationMetadata || {}).filter(key => {
+      if (!nodes[key] || !DESTINATION_TYPES.includes(nodes[key].type)) return false;
+      const name = locationMetadata[key].name || '';
+      const acronyms = String(name).match(/\b[A-Z][A-Z0-9]{1,}\b/g) || [];
+      return acronyms.some(acronym => locationTokens.has(normalize(acronym)));
+    });
+    const acronymMatch = uniqueKey(acronymMatches.map(key => ({ key })));
+    if (acronymMatch) return acronymMatch;
+
+    const alias = LOCATION_ALIASES.find(item => item.pattern.test(normalizedLocation));
+    if (alias) {
+      return uniqueKey(destinations.filter(item => item.name.includes(alias.target)));
+    }
+    return null;
   }
 
-  function CampusLife(data, opts) {
-    this.clubs = data.clubs || [];
-    this.faculty = data.faculty || [];
-    this.onGo = (opts && opts.onGo) || function () {};
-    this.nodes = (opts && opts.nodes) || {};
+  function eventFromRecord(record, nodes, locationMetadata) {
+    if (!record.fields || !record.fields.split(',').includes('eventId')) return null;
+
+    const id = field(record, 'eventId');
+    const title = plainText(field(record, 'eventName'));
+    if (!id || !title) return null;
+
+    const location = plainText(field(record, 'eventLocation')) || 'Location not listed';
+    const rawUrl = field(record, 'eventUrlTitle') || field(record, 'eventUrl');
+    let url = EVENTS_URL;
+    try {
+      const candidate = new URL(rawUrl || EVENTS_URL, EVENTS_URL);
+      if (candidate.origin === 'https://campusgroups.rit.edu') url = candidate.href;
+    } catch {
+      url = EVENTS_URL;
+    }
+
+    const event = {
+      id: String(id),
+      title,
+      dates: plainText(field(record, 'eventDates')) || 'Date not listed',
+      location,
+      group: plainText(field(record, 'clubName')),
+      url
+    };
+    event.at = findDestination(location, nodes, locationMetadata);
+    event.search = normalize([event.title, event.group, event.location, event.dates].join(' '));
+    return event;
   }
 
-  /* Flatten clubs and office hours into one list of "things with a time
-     and a place", so one search and one sort covers both. */
-  CampusLife.prototype.entries = function (now) {
-    const out = [];
+  function CampusLife(opts) {
+    opts = opts || {};
+    this.nodes = opts.nodes || {};
+    this.locationMetadata = opts.locationMetadata || {};
+    this.onGo = opts.onGo || function () {};
+    this.events = [];
+    this.range = 0;
+    this.total = null;
+    this.exhausted = false;
+  }
 
-    this.clubs.forEach(c => {
-      out.push({
-        kind: 'club',
-        id: c.id,
-        title: c.abbr + ' · ' + c.event,
-        full: c.name,
-        detail: c.about,
-        room: c.room,
-        at: c.at,
-        day: c.day,
-        start: c.start,
-        end: c.end,
-        when: whenLabel(c.day, c.start, c.end, now),
-        sort: sortKey(c.day, c.start, c.end, now),
-        search: (c.name + ' ' + c.abbr + ' ' + c.event + ' ' + c.room + ' ' + c.about).toLowerCase()
-      });
-    });
-
-    this.faculty.forEach(f => {
-      (f.hours || []).forEach((h, i) => {
-        out.push({
-          kind: 'faculty',
-          id: f.id + '-' + i,
-          title: f.name,
-          full: f.dept,
-          detail: 'Office hours · ' + f.teaches,
-          room: f.room,
-          at: f.at,
-          day: h.day,
-          start: h.start,
-          end: h.end,
-          when: whenLabel(h.day, h.start, h.end, now),
-          sort: sortKey(h.day, h.start, h.end, now),
-          search: (f.name + ' ' + f.dept + ' ' + f.teaches + ' ' + f.room).toLowerCase()
-        });
-      });
-    });
-
-    return out.sort((a, b) => a.sort - b.sort);
+  CampusLife.prototype.hasMore = function () {
+    return !this.exhausted && (this.total === null || this.range < this.total);
   };
 
-  CampusLife.prototype.search = function (query, filter, now) {
-    const q = (query || '').trim().toLowerCase();
-    return this.entries(now || new Date())
-      .filter(e => filter === 'all' || e.kind === filter)
-      .filter(e => !q || e.search.includes(q));
+  CampusLife.prototype.loadMore = async function () {
+    if (!this.hasMore()) return 0;
+
+    const params = new URLSearchParams({
+      range: String(this.range),
+      limit: String(PAGE_SIZE),
+      filter4_contains: 'OR',
+      filter4_notcontains: 'OR',
+      order: 'undefined',
+      search_word: ''
+    });
+    const response = await fetch(API_URL + '?' + params.toString() + '&&' + Date.now(), {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error('CampusGroups returned HTTP ' + response.status);
+
+    const records = await response.json();
+    if (!Array.isArray(records)) throw new Error('CampusGroups returned an invalid event list');
+
+    const counter = records.find(record => record.counter !== undefined);
+    const total = Number(counter && counter.counter);
+    if (Number.isFinite(total)) this.total = total;
+
+    const page = records
+      .map(record => eventFromRecord(record, this.nodes, this.locationMetadata))
+      .filter(Boolean);
+    const seen = new Set(this.events.map(event => event.id));
+    const fresh = page.filter(event => !seen.has(event.id));
+    this.events.push(...fresh);
+    this.range += PAGE_SIZE;
+    if (!fresh.length) this.exhausted = true;
+    return fresh.length;
   };
 
-  /* Render into a list element. Each row carries its destination, so the
-     "Take me there" button can hand it straight to the router. */
-  CampusLife.prototype.render = function (list, results) {
-    list.innerHTML = '';
+  CampusLife.prototype.render = function (list, query) {
+    list.replaceChildren();
+    const needle = normalize(query);
+    const matches = this.events.filter(event => !needle || event.search.includes(needle));
 
-    if (!results.length) {
-      const li = document.createElement('li');
-      li.className = 'life-empty';
-      li.textContent = 'Nothing matches that.';
-      list.appendChild(li);
+    if (!matches.length) {
+      const item = document.createElement('li');
+      item.className = 'life-empty';
+      item.textContent = needle ? 'No loaded events match that search.' : 'No upcoming events were found.';
+      list.appendChild(item);
       return;
     }
 
-    results.forEach(e => {
-      const li = document.createElement('li');
-      li.className = 'life-row';
+    matches.forEach(event => {
+      const item = document.createElement('li');
+      item.className = 'life-row';
 
-      const head = document.createElement('div');
-      head.className = 'life-head';
-
-      const title = document.createElement('span');
+      const title = document.createElement('div');
       title.className = 'life-title';
-      title.textContent = e.title;
+      title.textContent = event.title;
 
-      const when = document.createElement('span');
-      when.className = 'life-when is-' + e.when.state;
-      when.textContent = e.when.text;
+      const dates = document.createElement('div');
+      dates.className = 'life-when';
+      dates.textContent = event.dates;
 
-      head.appendChild(title);
-      head.appendChild(when);
+      const details = document.createElement('div');
+      details.className = 'life-sub';
+      details.textContent = [event.location, event.group].filter(Boolean).join(' · ');
 
-      const sub = document.createElement('div');
-      sub.className = 'life-sub';
-      sub.textContent = e.room + ' · ' + e.full;
+      const actions = document.createElement('div');
+      actions.className = 'life-actions';
 
-      const go = document.createElement('button');
-      go.className = 'life-go';
-      go.textContent = 'Take me there';
-      go.addEventListener('click', () => this.onGo(e));
+      const link = document.createElement('a');
+      link.className = 'life-link';
+      link.href = event.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Event details';
+      actions.appendChild(link);
 
-      li.appendChild(head);
-      li.appendChild(sub);
-      li.appendChild(go);
-      list.appendChild(li);
+      if (event.at) {
+        const go = document.createElement('button');
+        go.className = 'life-go';
+        go.type = 'button';
+        go.textContent = 'GO';
+        go.addEventListener('click', () => this.onGo(event));
+        actions.appendChild(go);
+      }
+
+      item.append(title, dates, details, actions);
+      list.appendChild(item);
     });
   };
 
-  CampusLife.pretty = pretty;
   global.CampusLife = CampusLife;
 })(window);

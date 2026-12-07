@@ -34,6 +34,6 @@ replace them with your own.
 ## The club and faculty listings
 
 `data/campus_life.json` is MIT like the rest of the code, but everything in it
-is fictional — invented to build the feature, and labelled as such in the file
-and in the interface. It is not a fact about RIT. See
+is fictional — retained as sample data and not loaded by the current map. It
+is not a fact about RIT. See
 [`data/README.md`](data/README.md).

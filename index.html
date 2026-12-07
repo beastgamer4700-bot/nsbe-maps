@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="NSBEMAPS • Experimental campus mapping and navigation platform for the Rochester Institute of Technology (RIT), developed by NSBE RIT.">
   <title>NSBEMAPS • RIT Campus Explorer</title>
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.css">
+  <link rel="preconnect" href="https://api.mapbox.com">
   
-  <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-
   <style>
     /* Hallmark: modern-minimal, generated 2026-10-29 */
     /* Hallmark & Vercel Clean Design System • NSBEMAPS
@@ -461,28 +460,41 @@
       z-index: 1;
     }
 
-    .leaflet-tile {
-      /* clean un-inverted tile presentation */
+    .tunnel-mode-active #map { filter: brightness(0.55) saturate(0.72); }
+    .mapbox-load-error {
+      position: absolute;
+      z-index: 1000;
+      inset: 20px 20px auto;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 14px 18px;
+      border: 1px solid var(--border-red-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-elevated);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
     }
 
-    .satellite-mode-active .leaflet-tile {
-      filter: none !important;
+    .poi-map-popup {
+      width: max-content;
+      max-width: min(270px, 76vw);
+      overflow: visible;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-elevated);
+      color: var(--text-main);
+      box-shadow: var(--shadow-md);
+      pointer-events: auto;
     }
 
-    .tunnel-mode-active .leaflet-tile {
-      filter: brightness(0.35) contrast(1.6) saturate(0.6) !important;
-    }
-
-    .leaflet-bar a {
-      background-color: var(--bg-surface) !important;
-      color: var(--text-main) !important;
-      border-bottom: 1px solid var(--border-subtle) !important;
-      transition: background-color 0.15s ease, color 0.15s ease !important;
-    }
-
-    .leaflet-bar a:hover {
-      background-color: var(--btn-white-bg) !important;
-      color: var(--btn-contrast) !important;
+    .poi-map-popup .mapboxgl-popup-content {
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: inherit;
+      box-shadow: none;
     }
 
     /* -------------------------------------------------------------
@@ -765,20 +777,6 @@
       0% { transform: scale(0.1, 0.1); opacity: 0; }
       50% { opacity: 0.8; }
       100% { transform: scale(2.6, 2.6); opacity: 0; }
-    }
-
-    .leaflet-popup-content-wrapper {
-      background: var(--bg-surface-elevated) !important;
-      color: var(--text-main) !important;
-      border: 1px solid var(--border-subtle) !important;
-      border-radius: var(--radius-md) !important;
-      /* defined edge without shadow */
-      padding: 4px;
-    }
-
-    .leaflet-popup-tip {
-      background: var(--bg-surface-elevated) !important;
-      border: 1px solid var(--border-subtle) !important;
     }
 
     .poi-popup-card {
@@ -2040,7 +2038,7 @@
             <span>Tunnels</span>
           </button>
 
-          <button class="hud-toggle-btn satellite-active" id="satelliteToggleBtn" aria-pressed="true" onclick="toggleSatelliteMode()" title="Google Earth Satellite layer">
+          <button class="hud-toggle-btn satellite-active" id="satelliteToggleBtn" aria-pressed="true" onclick="toggleSatelliteMode()" title="Mapbox Satellite Streets view">
             <span>Satellite</span>
           </button>
 
@@ -2100,7 +2098,7 @@
       <div class="konami-sub">Konami Code activated: hyper-speed campus routing engaged</div>
     </div>
 
-    <!-- Leaflet Map Container -->
+    <!-- Mapbox GL JS map container -->
     <div id="map"></div>
   </main>
 
@@ -2182,8 +2180,10 @@
     <span id="toastText">System notification</span>
   </div>
 
-  <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/mapbox-config.js"></script>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.js"></script>
+  <script src="js/mapbox-loader.js"></script>
+  <script src="js/mapbox-map.js"></script>
 
   <script>
     /* -------------------------------------------------------------
@@ -2712,13 +2712,13 @@
 
     function renderClassroomMarkers() {
       if (!classroomMarkersLayer) {
-        classroomMarkersLayer = L.layerGroup().addTo(map);
+        classroomMarkersLayer = MapboxMap.layerGroup().addTo(map);
       }
       classroomMarkersLayer.clearLayers();
 
       Object.keys(INDOOR_CLASSROOMS).forEach(key => {
         const item = INDOOR_CLASSROOMS[key];
-        const icon = L.divIcon({
+        const icon = MapboxMap.divIcon({
           className: 'classroom-marker-wrap',
           html: `
             <div class="classroom-pin" onclick="playBeep(640, 'triangle', 0.06)" title="${item.name}">
@@ -2730,7 +2730,7 @@
           popupAnchor: [0, -12]
         });
 
-        const marker = L.marker(item.coords, { icon }).addTo(classroomMarkersLayer);
+        const marker = MapboxMap.marker(item.coords, { icon }).addTo(classroomMarkersLayer);
         const popupContent = `
           <div class="poi-popup-card">
             <div class="poi-tag">Academic Classroom / Lab</div>
@@ -2757,6 +2757,7 @@
     }
 
     function setAsOrigin(key) {
+      if (!map) return;
       document.getElementById('routeOrigin').value = key;
       lastValidOrigin = key;
       map.closePopup();
@@ -2964,13 +2965,14 @@
     }
 
     function locateWitrStudio() {
+      if (!map) return;
       const sauCoords = [43.08390, -77.67460];
       map.flyTo(sauCoords, 18, { duration: 1.2 });
       playBeep(620, 'sine', 0.1);
       triggerEasterEggNotification("Locating WITR 89.7 FM studio in Student Alumni Union (Bldg 04)...");
 
       setTimeout(() => {
-        L.popup({ offset: [0, -10] })
+        MapboxMap.popup({ offset: [0, -10] })
           .setLatLng(sauCoords)
           .setContent(`
             <div class="poi-popup-card">
@@ -3035,6 +3037,7 @@
     }
 
     function toggleFmsCadMode() {
+      if (!map) return;
       isFmsMode = !isFmsMode;
       const btn = document.getElementById("fmsToggleBtn");
 
@@ -3059,10 +3062,10 @@
         map.removeLayer(fmsGeoJsonLayer);
       }
 
-      fmsGeoJsonLayer = L.layerGroup().addTo(map);
+      fmsGeoJsonLayer = MapboxMap.layerGroup().addTo(map);
 
       FMS_BUILDINGS.forEach(bldg => {
-        const poly = L.polygon(bldg.polygon, {
+        const poly = MapboxMap.polygon(bldg.polygon, {
           color: "#00ff66",
           weight: 1.5,
           fillColor: "#00ff66",
@@ -3082,6 +3085,7 @@
     }
 
     function diveIntoTunnel(portalKey) {
+      if (!map) return;
       if (!isTunnelMode) {
         toggleTunnelMode();
       }
@@ -3094,6 +3098,7 @@
     }
 
     function ascendToSurface(portalKey) {
+      if (!map) return;
       if (isTunnelMode) {
         toggleTunnelMode();
       }
@@ -3164,6 +3169,7 @@
     }
 
     function calculateCampusRoute() {
+      if (!map) return;
       playBeep(700, "sawtooth", 0.08);
       const originKey = document.getElementById("routeOrigin").value;
       const destKey = document.getElementById("routeDest").value;
@@ -3227,7 +3233,7 @@
           segWeight = 4;
         }
 
-        const poly = L.polyline([p1, p2], {
+        const poly = MapboxMap.polyline([p1, p2], {
           color: segColor,
           weight: segWeight,
           opacity: 0.95,
@@ -3283,7 +3289,7 @@
       drawer.innerHTML = stepsHtml;
 
       if (allPoints.length > 0) {
-        const bounds = L.latLngBounds(allPoints);
+        const bounds = MapboxMap.latLngBounds(allPoints);
         map.flyToBounds(bounds, { padding: [50, 50], duration: 1.1 });
       }
 
@@ -3291,6 +3297,7 @@
     }
 
     function toggleTunnelMode() {
+      if (!map) return;
       isTunnelMode = !isTunnelMode;
       const btn = document.getElementById("tunnelToggleBtn");
       const ind = document.getElementById("tunnelIndicator");
@@ -3305,7 +3312,7 @@
         CAMPUS_GRAPH.edges.filter(e => e.type === "tunnel").forEach(e => {
           const p1 = CAMPUS_GRAPH.nodes[e.from].coords;
           const p2 = CAMPUS_GRAPH.nodes[e.to].coords;
-          const poly = L.polyline([p1, p2], {
+          const poly = MapboxMap.polyline([p1, p2], {
             color: "#00ff66",
             weight: 3.5,
             dashArray: "4, 8",
@@ -3333,47 +3340,60 @@
        MAP INITIALIZATION & MULTI-LAYER CONTROLS
        ------------------------------------------------------------- */
     let map = null;
-    let darkTileLayer = null;
-    let satelliteTileLayer = null;
+    let darkBaseLayer = null;
+    let satelliteBaseLayer = null;
     let markersLayer = null;
     let isSatelliteMode = true;
     let isTunnelMode = false;
 
     function initMap() {
-      map = L.map('map', {
+      map = MapboxMap.map('map', {
         center: RIT_CENTER,
         zoom: 16,
-        zoomControl: true,
-        attributionControl: false
+        style: 'mapbox://styles/mapbox/standard',
+        config: {
+          basemap: {
+            lightPreset: 'night',
+            showPointOfInterestLabels: true,
+            showTransitLabels: true,
+            showLandmarkIcons: true,
+            showLandmarkIconLabels: true
+          }
+        }
       });
 
-      darkTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19,
-        subdomains: 'abcd'
+      darkBaseLayer = MapboxMap.baseLayer({
+        style: 'mapbox://styles/mapbox/standard',
+        config: {
+          basemap: {
+            lightPreset: 'night',
+            showPointOfInterestLabels: true,
+            showTransitLabels: true,
+            showLandmarkIcons: true,
+            showLandmarkIconLabels: true
+          }
+        }
       });
 
-      // High-resolution Google Satellite Hybrid tiles (Aerial imagery with building & path labels)
-      satelliteTileLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      satelliteBaseLayer = MapboxMap.baseLayer({
+        style: 'mapbox://styles/mapbox/satellite-streets-v12'
       });
 
-      // Initialize with Satellite data active as requested
       if (isSatelliteMode) {
-        satelliteTileLayer.addTo(map);
+        satelliteBaseLayer.addTo(map);
       } else {
-        darkTileLayer.addTo(map);
+        darkBaseLayer.addTo(map);
       }
 
-      markersLayer = L.layerGroup().addTo(map);
-      portalMarkersLayer = L.layerGroup().addTo(map);
+      markersLayer = MapboxMap.layerGroup().addTo(map);
+      portalMarkersLayer = MapboxMap.layerGroup().addTo(map);
 
       // Render POIs with clean SVG icons
       Object.keys(RIT_LOCATIONS).forEach(key => {
         const item = RIT_LOCATIONS[key];
         const iconSvg = SVG_ICONS[item.iconKey] || SVG_ICONS.compass;
 
-        const customIcon = L.divIcon({
+        const customIcon = MapboxMap.divIcon({
           className: 'custom-marker',
           html: `
             <div class="marker-pulse"></div>
@@ -3386,7 +3406,7 @@
           popupAnchor: [0, -24]
         });
 
-        const marker = L.marker(item.coords, { icon: customIcon }).addTo(markersLayer);
+        const marker = MapboxMap.marker(item.coords, { icon: customIcon }).addTo(markersLayer);
 
         const popupContent = `
           <div class="poi-popup-card">
@@ -3410,7 +3430,7 @@
       // Render Surface Tunnel Portals (Linking surface to tunnel layer)
       Object.keys(TUNNEL_PORTALS).forEach(key => {
         const portal = TUNNEL_PORTALS[key];
-        const portalIcon = L.divIcon({
+        const portalIcon = MapboxMap.divIcon({
           className: 'portal-marker-wrap',
           html: `
             <div class="portal-pulse-ring"></div>
@@ -3423,7 +3443,7 @@
           popupAnchor: [0, -14]
         });
 
-        const marker = L.marker(portal.coords, { icon: portalIcon }).addTo(portalMarkersLayer);
+        const marker = MapboxMap.marker(portal.coords, { icon: portalIcon }).addTo(portalMarkersLayer);
 
         const popupContent = `
           <div class="poi-popup-card">
@@ -3448,36 +3468,39 @@
     }
 
     function toggleSatelliteMode() {
+      if (!map) return;
       isSatelliteMode = !isSatelliteMode;
       const btn = document.getElementById('satelliteToggleBtn');
       const container = document.getElementById('appContainer');
 
       if (isSatelliteMode) {
-        if (map.hasLayer(darkTileLayer)) map.removeLayer(darkTileLayer);
-        if (!map.hasLayer(satelliteTileLayer)) map.addLayer(satelliteTileLayer);
+        if (map.hasLayer(darkBaseLayer)) map.removeLayer(darkBaseLayer);
+        if (!map.hasLayer(satelliteBaseLayer)) map.addLayer(satelliteBaseLayer);
         btn.classList.add('satellite-active');
         btn.setAttribute('aria-pressed', 'true');
         container.classList.add('satellite-mode-active');
         playBeep(520, 'sine', 0.15);
-        triggerEasterEggNotification('Satellite View (Google Earth layer) active.');
+        triggerEasterEggNotification('Mapbox Satellite Streets view active.');
       } else {
-        if (map.hasLayer(satelliteTileLayer)) map.removeLayer(satelliteTileLayer);
-        if (!map.hasLayer(darkTileLayer)) map.addLayer(darkTileLayer);
+        if (map.hasLayer(satelliteBaseLayer)) map.removeLayer(satelliteBaseLayer);
+        if (!map.hasLayer(darkBaseLayer)) map.addLayer(darkBaseLayer);
         btn.classList.remove('satellite-active');
         btn.setAttribute('aria-pressed', 'false');
         container.classList.remove('satellite-mode-active');
         playBeep(380, 'sine', 0.12);
-        triggerEasterEggNotification('Dark Vector Map restored.');
+        triggerEasterEggNotification('Mapbox Standard night map restored.');
       }
     }
 
     function centerOnTiger() {
+      if (!map) return;
       map.flyTo(RIT_LOCATIONS.tiger.coords, 18, { duration: 1.2 });
       playTigerSound();
       triggerEasterEggNotification('Locating Ritchie the Tiger statue on the Quarter Mile...');
     }
 
     function selectAsRouteDest(key) {
+      if (!map) return;
       document.getElementById('routeDest').value = key;
       lastValidDest = key;
       map.closePopup();
@@ -3507,6 +3530,7 @@
     }
 
     function jumpToPoi(key) {
+      if (!map) return;
       document.getElementById('searchSuggestions').classList.remove('active');
       document.getElementById('googleSearchInput').value = RIT_LOCATIONS[key].name;
       map.flyTo(RIT_LOCATIONS[key].coords, 18, { duration: 1.2 });
@@ -3649,8 +3673,14 @@
       }, 3500);
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      initMap();
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await window.loadMapbox();
+        initMap();
+      } catch (error) {
+        console.error('Mapbox GL JS failed to load:', error);
+        window.showMapboxError(document.getElementById('map'), error);
+      }
     });
   </script>
 </body>
