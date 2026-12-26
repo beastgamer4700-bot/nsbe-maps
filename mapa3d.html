@@ -61,6 +61,7 @@
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
+      transition: transform 0.18s var(--ease-smooth);
     }
 
     button:active { transform: scale(0.97); transition-duration: var(--dur-press); }
@@ -114,11 +115,26 @@
       filter: invert(1);
     }
 
-    .mapboxgl-ctrl-scale {
-      border-color: rgba(216, 223, 217, 0.6) !important;
-      background: rgba(7, 9, 7, 0.82) !important;
-      color: var(--text-main) !important;
-      text-shadow: none !important;
+    .topbar-credits .mapboxgl-ctrl-logo {
+      width: 52px !important;
+      height: 12px !important;
+      margin: 0 !important;
+      background-size: contain !important;
+      transform: none !important;
+    }
+
+    .topbar-credits .mapboxgl-ctrl-attrib {
+      width: 20px;
+      height: 20px;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      font-size: 8px !important;
+    }
+
+    .topbar-credits .mapboxgl-ctrl-attrib.mapboxgl-compact {
+      width: 20px;
+      height: 20px;
     }
 
     .portal-marker-3d {
@@ -132,15 +148,12 @@
     }
 
     .map-data-attribution {
-      position: fixed;
-      z-index: 10;
-      left: 24px;
-      bottom: 136px;
-      padding: 5px 8px;
-      border-radius: 5px;
-      background: rgba(6, 8, 6, 0.82);
-      color: #d8dfd9;
-      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      color: rgba(216, 223, 217, 0.78);
+      font-size: 9px;
+      white-space: nowrap;
     }
 
     .map-data-attribution a { text-decoration: underline; }
@@ -262,67 +275,9 @@
     /* ═══════════════════════════════════════════════════════════════
        CHROME — a plain bar, no glass, no floating pills.
        ═══════════════════════════════════════════════════════════════ */
-    .map-data-attribution {
-      left: max(210px, calc(10px + env(safe-area-inset-left)));
-      bottom: max(8px, env(safe-area-inset-bottom));
-    }
-
-    .prototype-strip {
-      position: fixed;
-      inset: 0 0 auto;
-      z-index: 21;
-      height: 34px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 0 20px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      background: var(--bg-black);
-      color: var(--text-muted);
-      font-size: 11px;
-      letter-spacing: 0.015em;
-      opacity: 0;
-      transform: translateY(-100%);
-      pointer-events: none;
-    }
-
-    .prototype-strip.is-in {
-      opacity: 1;
-      transform: none;
-      transition: opacity 0.6s var(--ease-reveal), transform 0.6s var(--ease-reveal);
-    }
-
-    .prototype-line {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    .prototype-badge {
-      flex: 0 0 auto;
-      padding: 3px 8px;
-      border: 1px solid rgba(255, 42, 75, 0.45);
-      border-radius: 999px;
-      color: #ff657b;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-    }
-
-    .prototype-context {
-      flex: 0 0 auto;
-      color: var(--nsbe-green);
-      font: 11px var(--font-mono);
-    }
-
     .topbar {
       position: fixed;
-      top: 34px; left: 0; right: 0;
+      top: 0; left: 0; right: 0;
       z-index: 20;
       display: flex;
       align-items: center;
@@ -342,18 +297,39 @@
       transition: opacity 0.7s var(--ease-reveal), transform 0.7s var(--ease-reveal);
     }
 
-    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      color: inherit;
+    }
+    .brand-marks { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
     .brand img { height: 22px; width: auto; display: block; }
-    .brand img + img { height: 21px; }
+    .brand-marks img + img { height: 21px; }
+    .brand:hover { opacity: 0.86; }
     .brand-copy { display: grid; gap: 2px; min-width: 0; }
 
     .brand-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-size: 13px;
       font-weight: 600;
       letter-spacing: -0.01em;
       white-space: nowrap;
     }
     .brand-name span { color: var(--nsbe-green); }
+
+    .brand-project {
+      padding: 3px 6px;
+      border: 1px solid rgba(0, 184, 77, 0.35);
+      border-radius: var(--radius-pill);
+      color: var(--nsbe-green);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
 
     .brand-sub {
       color: var(--text-muted);
@@ -363,7 +339,155 @@
       white-space: nowrap;
     }
 
-    .topbar-actions { display: flex; align-items: center; gap: 6px; }
+    .topbar-credits {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      min-width: 0;
+      margin-left: auto;
+      padding: 4px 7px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .topbar-credits .mapboxgl-ctrl {
+      float: none !important;
+      margin: 0 !important;
+    }
+
+    .topbar-credits .mapboxgl-ctrl-attrib-button {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.08);
+      filter: invert(1);
+    }
+
+    .map-controls-dock {
+      position: fixed;
+      top: calc(60px + env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 22;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.28s var(--ease-smooth), transform 0.32s var(--ease-smooth);
+    }
+
+    .topbar.is-in + .map-controls-dock {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+
+    .map-controls-toggle {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(216, 223, 217, 0.22);
+      border-radius: 8px;
+      background: rgba(7, 9, 7, 0.94);
+      color: var(--text-main);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .controls-icon-line {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 0.25s var(--ease-smooth), opacity 0.18s var(--ease-smooth);
+    }
+    .map-controls-toggle[aria-expanded="true"] .controls-icon-line:first-child {
+      transform: translateY(5px) rotate(45deg);
+    }
+    .map-controls-toggle[aria-expanded="true"] .controls-icon-line:nth-child(2) {
+      opacity: 0;
+      transform: scaleX(0.25);
+    }
+    .map-controls-toggle[aria-expanded="true"] .controls-icon-line:last-child {
+      transform: translateY(-5px) rotate(-45deg);
+    }
+
+    .topbar-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 7px;
+      width: min(176px, calc(100vw - 24px));
+      max-height: 0;
+      overflow: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(145deg, rgba(0, 184, 77, 0.16), rgba(7, 9, 7, 0.88) 72%);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), 0 0 20px rgba(0, 184, 77, 0.08);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      transform: translateY(-8px);
+      visibility: hidden;
+      pointer-events: none;
+      transition: max-height 0.3s var(--ease-smooth),
+                  padding 0.3s var(--ease-smooth),
+                  border-color 0.2s var(--ease-smooth),
+                  opacity 0.2s var(--ease-smooth),
+                  transform 0.3s var(--ease-smooth),
+                  visibility 0s linear 0.3s;
+    }
+
+    .map-controls-dock.is-menu-open .topbar-menu {
+      max-height: min(500px, calc(100vh - 120px));
+      max-height: min(500px, calc(100dvh - 120px));
+      max-height: min(var(--controls-menu-limit, 500px), calc(100dvh - 120px));
+      overflow-y: auto;
+      padding: 8px;
+      border-color: rgba(0, 184, 77, 0.32);
+      opacity: 1;
+      transform: none;
+      visibility: visible;
+      pointer-events: auto;
+      transition-delay: 0s;
+    }
+
+    .topbar-menu .pill {
+      width: 100%;
+      min-height: 42px;
+      border-color: rgba(0, 184, 77, 0.24);
+      background-color: rgba(0, 184, 77, 0.1);
+      color: var(--text-main);
+    }
+
+    .topbar-menu .pill:hover:not(:active) {
+      border-color: rgba(0, 184, 77, 0.72);
+      background-color: rgba(0, 82, 34, 0.88);
+      color: #fff;
+    }
+
+    .topbar-menu .pill[aria-pressed="true"]:hover:not(:active) {
+      border-color: rgba(0, 82, 34, 0.95);
+      background-color: rgba(0, 82, 34, 0.95);
+      color: #fff;
+    }
+
+    .menu-zoom-control { display: none; }
+    .controls-gesture-hint {
+      margin: 3px 3px 1px;
+      color: var(--text-muted);
+      font-size: 9px;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .gesture-mobile { display: none; }
+
     .pill {
       border: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 11px;
@@ -396,13 +520,26 @@
     }
     .pill-solid:hover { background-color: #ededed; color: #080a08; }
 
+    .life-link, .life-go { transition: transform 0.18s var(--ease-smooth); }
+
+    @media (hover: hover) and (pointer: fine) {
+      button:not(:disabled):hover:not(:active),
+      .pill:hover:not(:active),
+      .life-link:hover:not(:active),
+      .life-go:hover:not(:active) {
+        transform: translateY(-1px) scale(1.015);
+      }
+
+    }
+
     /* ═══════════════════════════════════════════════════════════════
        READOUT — what the map knows, in the corner.
        ═══════════════════════════════════════════════════════════════ */
     .readout {
       position: fixed;
       left: 15px;
-      bottom: 82px;
+      top: 98px;
+      bottom: auto;
       z-index: 20;
       background-color: var(--surface-1);
       border-radius: var(--radius-lg);
@@ -569,7 +706,8 @@
     .trip {
       position: fixed;
       left: 15px;
-      top: 98px;
+      top: auto;
+      bottom: 16px;
       z-index: 20;
       width: min(270px, calc(100vw - 30px));
       border: 1px solid rgba(255, 255, 255, 0.08);
@@ -577,15 +715,26 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
       border-radius: var(--radius-lg);
       padding: 14px;
+      max-height: min(70vh, 560px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
       opacity: 0;
       transform: translateY(14px);
+      transition: padding 0.3s var(--ease-smooth),
+                  background-color 0.3s var(--ease-smooth),
+                  border-color 0.3s var(--ease-smooth),
+                  box-shadow 0.3s var(--ease-smooth);
     }
 
     .trip.is-in {
       opacity: 1;
       transform: none;
       transition: opacity 0.8s var(--ease-reveal) 0.25s,
-                  transform 0.8s var(--ease-reveal) 0.25s;
+                  transform 0.8s var(--ease-reveal) 0.25s,
+                  padding 0.3s var(--ease-smooth),
+                  background-color 0.3s var(--ease-smooth),
+                  border-color 0.3s var(--ease-smooth),
+                  box-shadow 0.3s var(--ease-smooth);
     }
 
     .trip-titlebar {
@@ -593,44 +742,259 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      margin-bottom: 14px;
+      transition: margin-bottom 0.3s var(--ease-smooth);
     }
 
     .trip-head {
+      max-width: 180px;
+      overflow: hidden;
       font-size: 14px;
       font-weight: 600;
       letter-spacing: -0.01em;
-      margin-bottom: 14px;
+      white-space: nowrap;
+      transition: max-width 0.28s var(--ease-smooth),
+                  opacity 0.18s var(--ease-smooth),
+                  transform 0.28s var(--ease-smooth);
     }
 
     .trip-toggle {
+      position: relative;
+      flex: 0 0 auto;
+      width: 40px;
+      height: 40px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-height: 32px;
-      padding: 5px 9px;
+      padding: 0;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-pill);
+      border-radius: 8px;
+      background-color: var(--surface-2);
+      color: var(--text-main);
+      transition: background-color var(--dur-fast) var(--ease-smooth),
+                  transform var(--dur-press) var(--ease-smooth);
+    }
+
+    .trip-title-controls { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .trip-reset-bearing {
+      display: none;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      background-color: var(--surface-2);
+      color: var(--text-main);
+    }
+
+    .trip-toggle svg {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      transition: opacity 0.18s var(--ease-smooth), transform 0.24s var(--ease-smooth);
+    }
+    .trip-toggle .icon-minimize { opacity: 1; transform: none; }
+    .trip-toggle .icon-expand { opacity: 0; transform: scale(0.65) rotate(-45deg); }
+    .trip-toggle[aria-expanded="false"] .icon-minimize {
+      opacity: 0;
+      transform: scale(0.65) rotate(45deg);
+    }
+    .trip-toggle[aria-expanded="false"] .icon-expand { opacity: 1; transform: none; }
+
+    .trip-picker { position: relative; margin-bottom: 8px; }
+
+    .trip-picker-trigger {
+      width: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-lg);
       background-color: var(--surface-2);
       color: var(--text-main);
       font: inherit;
-      font-size: 12px;
-      white-space: nowrap;
-      cursor: pointer;
+      font-size: 13px;
+      text-align: left;
     }
 
-    .trip-summary { display: none; }
-    .trip.is-minimized { padding: 12px 14px; }
-    .trip.is-minimized .trip-head { display: none; }
-    .trip.is-minimized .trip-summary {
+    .trip-picker-trigger:focus-visible,
+    .trip-picker.is-open .trip-picker-trigger { border-color: var(--nsbe-green); }
+
+    .trip-picker-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .trip-picker-chevron { flex: 0 0 auto; transition: transform 0.2s var(--ease-smooth); }
+    .trip-picker.is-open .trip-picker-chevron { transform: rotate(180deg); }
+
+    .trip-picker-options {
+      max-height: 0;
+      overflow-y: auto;
+      margin-top: 0;
+      padding: 0 4px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-lg);
+      background-color: var(--surface-2);
+      opacity: 0;
+      visibility: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      transition: max-height 0.24s var(--ease-smooth),
+                  margin 0.24s var(--ease-smooth),
+                  padding 0.24s var(--ease-smooth),
+                  opacity 0.18s var(--ease-smooth),
+                  border-color 0.18s var(--ease-smooth),
+                  visibility 0s linear 0.24s;
+    }
+
+    .trip-picker-search {
+      position: sticky;
+      top: 0;
+      z-index: 1;
       display: block;
+      width: 100%;
+      min-height: 40px;
+      margin: 0 0 4px;
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      outline: none;
+      background: var(--surface-2);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .trip-picker-search:focus-visible { border-color: var(--nsbe-green); }
+    .trip-picker-search::placeholder { color: var(--text-muted); }
+
+    .trip-picker-list {
+      display: grid;
+      gap: 2px;
+      transition: opacity 0.12s var(--ease-smooth), transform 0.12s var(--ease-smooth);
+    }
+    .trip-picker-list.is-filtering { opacity: 0.55; transform: translateY(2px); }
+
+    .trip-picker.is-open .trip-picker-options {
+      max-height: 190px;
+      margin-top: 5px;
+      padding: 4px;
+      border-color: rgba(255, 255, 255, 0.1);
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+
+    .trip-option {
+      width: 100%;
+      display: block;
+      min-height: 42px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .trip-option[hidden] { display: none; }
+
+    .trip-picker-empty {
+      padding: 12px 10px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .trip-picker-empty[hidden] { display: none; }
+
+    .trip-option[aria-selected="true"] {
+      background-color: rgba(0, 184, 77, 0.15);
+      color: var(--nsbe-green);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .trip-option:hover,
+      .trip-option:focus-visible {
+        background-color: rgba(0, 184, 77, 0.2);
+        color: var(--text-main);
+      }
+    }
+
+    .trip-content {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: none;
+      visibility: visible;
+      transition: grid-template-rows 0.34s var(--ease-smooth),
+                  opacity 0.2s var(--ease-smooth),
+                  transform 0.3s var(--ease-smooth),
+                  visibility 0s linear;
+    }
+
+    .trip-content-inner { min-height: 0; overflow: hidden; }
+
+    .trip-summary {
+      flex: 0 1 0;
       min-width: 0;
+      max-width: 0;
       overflow: hidden;
+      opacity: 0;
+      transform: translateY(4px);
+      visibility: hidden;
       color: var(--text-main);
       font-size: 14px;
       text-overflow: ellipsis;
       white-space: nowrap;
+      transition: flex 0.28s var(--ease-smooth),
+                  max-width 0.28s var(--ease-smooth),
+                  opacity 0.18s var(--ease-smooth),
+                  transform 0.28s var(--ease-smooth),
+                  visibility 0s linear 0.28s;
     }
-    .trip.is-minimized .trip-content { display: none; }
+
+    .trip.is-minimized {
+      padding: 12px 14px;
+      border-color: rgba(0, 184, 77, 0.32);
+      background-color: rgba(0, 82, 34, 0.88);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), 0 0 20px rgba(0, 184, 77, 0.08);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+    .trip.is-minimized .trip-toggle {
+      border-color: rgba(0, 184, 77, 0.24);
+      background-color: rgba(0, 184, 77, 0.1);
+      color: var(--text-main);
+      transition: background-color 0.3s var(--ease-smooth),
+                  border-color 0.3s var(--ease-smooth),
+                  color 0.3s var(--ease-smooth);
+    }
+    .trip.is-minimized .trip-titlebar { margin-bottom: 0; }
+    .trip.is-minimized .trip-head {
+      max-width: 0;
+      opacity: 0;
+      transform: translateX(-4px);
+      visibility: hidden;
+    }
+    .trip.is-minimized .trip-summary {
+      flex: 1 1 auto;
+      max-width: 100%;
+      opacity: 1;
+      transform: none;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+    .trip.is-minimized .trip-content {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translateY(-6px);
+      visibility: hidden;
+      pointer-events: none;
+      transition: grid-template-rows 0.34s var(--ease-smooth),
+                  opacity 0.2s var(--ease-smooth),
+                  transform 0.3s var(--ease-smooth),
+                  visibility 0s linear 0.34s;
+    }
 
     .trip-from {
       font-size: 12px;
@@ -646,16 +1010,18 @@
     .location-retry {
       flex: 0 0 auto;
       margin-left: auto;
-      padding: 3px 8px;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      padding: 0;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-pill);
+      border-radius: 8px;
       background-color: var(--surface-2);
       color: var(--text-main);
-      font: inherit;
-      font-size: 11px;
-      cursor: pointer;
     }
 
+    .location-retry svg { width: 15px; height: 15px; }
     .location-retry[hidden] { display: none; }
 
     .trip-dot {
@@ -665,21 +1031,6 @@
       flex: 0 0 auto;
     }
     .trip-from.is-fixed .trip-dot { background-color: var(--nsbe-green); }
-
-    .trip select {
-      width: 100%;
-      font-family: inherit;
-      font-size: 13px;
-      color: var(--text-main);
-      background-color: var(--surface-2);
-      border: 1px solid transparent;
-      border-radius: var(--radius-lg);
-      padding: 8px 10px;
-      margin-bottom: 8px;
-      cursor: pointer;
-    }
-
-    .trip select:focus-visible { border-color: var(--nsbe-green); }
 
     .trip-modes { display: flex; gap: 4px; margin-bottom: 10px; }
 
@@ -709,15 +1060,15 @@
       width: 100%;
       font-size: 13px;
       font-weight: 600;
-      color: #080a08;
-      background-color: var(--nsbe-white);
+      color: #04120a;
+      background-color: var(--nsbe-green);
       border-radius: var(--radius-pill);
       padding: 10px;
       transition: background-color var(--dur-fast) var(--ease-smooth),
                   transform var(--dur-press) var(--ease-smooth);
     }
 
-    .trip-go:hover { background-color: #ededed; }
+    .trip-go:hover { background-color: #00a844; }
     .trip-go:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .trip-result { margin-top: 12px; display: none; }
@@ -751,8 +1102,18 @@
 
     .trip-note { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
 
-    body.is-day .trip-go { background-color: #0d120f; color: #fff; }
-    body.is-day .trip-go:hover { background-color: #26302a; }
+    body.is-day .trip.is-minimized {
+      border-color: rgba(13, 122, 58, 0.24);
+      background-color: rgba(250, 253, 250, 0.98);
+      box-shadow: 0 10px 28px rgba(13, 18, 15, 0.18), 0 0 18px rgba(0, 120, 45, 0.08);
+    }
+    body.is-day .trip.is-minimized .trip-toggle {
+      border-color: rgba(13, 122, 58, 0.24);
+      background-color: rgba(13, 122, 58, 0.08);
+      color: #20372a;
+    }
+    body.is-day .trip-go { background-color: #00b84d; color: #04120a; }
+    body.is-day .trip-go:hover { background-color: #0d7a3a; color: #fff; }
     body.is-day .mode[aria-pressed="true"] { background-color: #0d7a3a; color: #fff; }
     body.is-day .trip-steps li::before,
     body.is-day .trip-from.is-fixed .trip-dot { background-color: #0d7a3a; }
@@ -819,14 +1180,14 @@
        ═══════════════════════════════════════════════════════════════ */
     .radio {
       position: fixed;
-      left: max(20px, env(safe-area-inset-left));
+      right: max(70px, env(safe-area-inset-right));
       bottom: max(20px, env(safe-area-inset-bottom));
       z-index: 20;
       display: flex;
       align-items: center;
-      gap: 8px;
-      max-width: min(250px, calc(100vw - 40px));
-      padding: 5px 10px 5px 5px;
+      gap: 6px;
+      max-width: min(220px, calc(100vw - 40px));
+      padding: 4px 8px 4px 4px;
       border: 1px solid rgba(255, 255, 255, 0.08);
       background-color: var(--surface-1);
       border-radius: var(--radius-pill);
@@ -843,32 +1204,41 @@
 
     .radio-play {
       flex: 0 0 auto;
-      width: 30px;
-      height: 30px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
-      background-color: var(--nsbe-white);
-      color: #080a08;
+      border: 1px solid rgba(0, 184, 77, 0.24);
+      background-color: rgba(0, 184, 77, 0.1);
+      color: var(--text-main);
       display: grid;
       place-items: center;
       transition: background-color var(--dur-fast) var(--ease-smooth),
-                  transform var(--dur-press) var(--ease-smooth);
+                  transform var(--dur-press) var(--ease-smooth),
+                  border-color var(--dur-fast) var(--ease-smooth),
+                  color var(--dur-fast) var(--ease-smooth);
     }
 
-    .radio-play:hover { background-color: #ededed; color: #080a08; }
+    .radio-play:hover { border-color: rgba(0, 184, 77, 0.72); background-color: rgba(0, 82, 34, 0.88); color: #fff; }
 
-    /* One icon at a time, swapped by state rather than by rebuilding. */
-    .radio .icon-pause { display: none; }
-    .radio.is-playing .icon-play { display: none; }
-    .radio.is-playing .icon-pause { display: block; }
+    .radio-play svg {
+      grid-area: 1 / 1;
+      transition: opacity 0.18s var(--ease-smooth),
+                  transform 0.22s var(--ease-smooth);
+    }
+
+    .radio .icon-play { opacity: 1; transform: scale(1); }
+    .radio .icon-pause { opacity: 0; transform: scale(0.75); }
+    .radio.is-playing .icon-play { opacity: 0; transform: scale(0.75); }
+    .radio.is-playing .icon-pause { opacity: 1; transform: scale(1); }
 
     .radio-meta { min-width: 0; }
 
     .radio-line { display: flex; align-items: center; gap: 8px; }
 
-    .radio-call { font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .radio-call { font-size: 10px; font-weight: 600; white-space: nowrap; }
 
     .radio-live {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
       white-space: nowrap;
       overflow: hidden;
@@ -878,7 +1248,7 @@
     .radio.is-playing .radio-live { color: var(--nsbe-green); }
 
     .radio-track {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
       white-space: nowrap;
       overflow: hidden;
@@ -923,15 +1293,63 @@
 
     body.is-day .pill-solid { background-color: #0d120f; color: #fff; }
     body.is-day .pill-solid:hover { background-color: #26302a; }
-    body.is-day .radio-play { background-color: #0d120f; color: #fff; }
-    body.is-day .radio-play:hover { background-color: #26302a; }
+    body.is-day .radio-play { border-color: rgba(13, 122, 58, 0.24); background-color: rgba(13, 122, 58, 0.08); color: #20372a; }
+    body.is-day .radio-play:hover { border-color: rgba(13, 90, 43, 0.72); background-color: #0b5b2a; color: #fff; }
+    body.is-day .map-controls-toggle {
+      border-color: rgba(13, 18, 15, 0.2);
+      background-color: rgba(255, 255, 255, 0.94);
+      color: #0d120f;
+    }
+    body.is-day .mapboxgl-ctrl-group {
+      border-color: rgba(13, 18, 15, 0.16) !important;
+      background: rgba(255, 255, 255, 0.94) !important;
+      box-shadow: 0 4px 16px rgba(13, 18, 15, 0.16) !important;
+    }
+    body.is-day .mapboxgl-ctrl-group button { filter: none; }
+    body.is-day .topbar-credits {
+      border-color: rgba(13, 18, 15, 0.14);
+      background-color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 10px rgba(13, 18, 15, 0.08);
+      color: #435248;
+    }
+    body.is-day .map-data-attribution { color: #435248; }
+    body.is-day .map-data-attribution a { color: #145c31; }
+    body.is-day .topbar-credits .mapboxgl-ctrl-attrib-button {
+      filter: none;
+      background-color: rgba(13, 18, 15, 0.08);
+    }
+    body.is-day .topbar-menu {
+      border-color: rgba(13, 85, 40, 0.22);
+      background: linear-gradient(145deg, rgba(0, 184, 77, 0.2), rgba(250, 253, 250, 0.98) 72%);
+      box-shadow: 0 10px 28px rgba(13, 18, 15, 0.18), 0 0 18px rgba(0, 120, 45, 0.08);
+    }
+    body.is-day .topbar-menu .pill {
+      border-color: rgba(13, 122, 58, 0.24);
+      background-color: rgba(13, 122, 58, 0.08);
+      color: #20372a;
+    }
+    body.is-day .topbar-menu .pill:hover:not(:active) {
+      border-color: rgba(13, 90, 43, 0.72);
+      background-color: #0b5b2a;
+      color: #fff;
+    }
+    body.is-day .topbar-menu .pill[aria-pressed="true"] {
+      border-color: rgba(13, 122, 58, 0.5);
+      background-color: #0d7a3a;
+      color: #fff;
+    }
+    body.is-day .topbar-menu .pill[aria-pressed="true"]:hover:not(:active) {
+      background-color: #084a23;
+    }
+    body.is-day .controls-gesture-hint { color: #526156; }
+    body.is-day .topbar-credits .mapboxgl-ctrl-logo { filter: invert(1); }
     body.is-day .pill[aria-pressed="true"] { background-color: #0d7a3a; color: #fff; }
     body.is-day .radio.is-playing .radio-live,
     body.is-day .radio-eq i { color: #0d7a3a; background-color: #0d7a3a; }
 
     /* The whole page changes field, so the change is a transition, not a
        flash. */
-    body, .prototype-strip, .topbar, .readout, .radio, .pill, .radio-play {
+    body, .topbar, .readout, .radio, .pill, .radio-play {
       transition: background-color 0.5s var(--ease-smooth),
                   color 0.5s var(--ease-smooth);
     }
@@ -972,21 +1390,8 @@
     }
 
     @media (max-width: 720px) {
-      .map-data-attribution {
-        left: max(10px, env(safe-area-inset-left));
-      }
-
-      .prototype-strip {
-        top: env(safe-area-inset-top);
-        height: 30px;
-        padding: 0 10px;
-      }
-
-      .prototype-line { font-size: 11px; }
-      .prototype-context { font-size: 11px; }
-
       .topbar {
-        top: calc(30px + env(safe-area-inset-top));
+        top: env(safe-area-inset-top);
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         justify-content: stretch;
@@ -994,34 +1399,46 @@
         padding: 6px 8px 2px;
       }
 
+      .brand { grid-column: 1 / -1; grid-row: 1; }
       .brand { gap: 5px; }
       .brand img { height: 18px; }
-      .brand img + img { height: 21px; }
+      .brand-marks img + img { height: 21px; }
       .brand-name { font-size: 12px; }
       .brand-sub { font-size: 11px; }
 
-      .topbar-actions {
-        width: 100%;
-        max-width: 100%;
-        gap: 3px;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        padding: 1px 0 2px;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
+      .pill { flex: 0 0 auto; min-height: 40px; padding: 6px 9px; font-size: 11px; }
+
+      .topbar-credits {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-end;
+        justify-self: end;
+        gap: 6px;
+        padding: 3px 6px;
       }
 
-      .topbar-actions::-webkit-scrollbar { display: none; }
-      .pill { flex: 0 0 auto; min-height: 36px; padding: 5px 8px; font-size: 11px; }
+      .topbar-credits .mapboxgl-ctrl-logo { width: 44px !important; height: 11px !important; }
+      .map-data-attribution { font-size: 8px; }
+      .topbar-credits .mapboxgl-ctrl-attrib-button { width: 18px; height: 18px; }
+
+      .map-controls-dock {
+        top: calc(74px + env(safe-area-inset-top));
+        right: max(10px, env(safe-area-inset-right));
+      }
+
+      #map .mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group { display: none !important; }
+      .menu-zoom-control { display: block; }
+      .gesture-desktop { display: none; }
+      .gesture-mobile { display: inline; }
 
       .trip {
         top: auto;
-        right: 8px;
-        bottom: calc(132px + env(safe-area-inset-bottom));
+        right: max(8px, env(safe-area-inset-right));
+        bottom: max(6px, env(safe-area-inset-bottom));
         left: 8px;
         width: auto;
-        max-height: min(38vh, 320px);
-        max-height: min(38dvh, 320px);
+        max-height: min(50vh, 420px);
+        max-height: min(50dvh, 420px);
         overflow-y: auto;
         overscroll-behavior: contain;
         padding: 10px;
@@ -1030,11 +1447,23 @@
         -webkit-overflow-scrolling: touch;
       }
 
-      .trip-head { margin-bottom: 8px; font-size: 14px; }
+      .trip-titlebar {
+        position: sticky;
+        top: -10px;
+        z-index: 2;
+        margin: -10px -10px 8px;
+        padding: 10px;
+        background-color: var(--surface-1);
+      }
+      .trip-head { margin-bottom: 0; font-size: 14px; }
       .trip-toggle {
-        min-height: 32px;
-        padding: 5px 9px;
-        font-size: 11px;
+        width: 44px;
+        height: 44px;
+      }
+      .trip-reset-bearing {
+        display: grid;
+        width: 44px;
+        height: 44px;
       }
       .trip.is-minimized {
         max-height: none;
@@ -1044,27 +1473,43 @@
       .trip.is-minimized .trip-summary {
         font-size: 12px;
       }
-      .trip-from { margin-bottom: 7px; font-size: 12px; }
-      .trip select { min-height: 42px; margin-bottom: 7px; padding: 9px 11px; font-size: 16px; }
+      .trip-from { min-height: 36px; margin-bottom: 7px; font-size: 12px; }
+      .trip-picker { margin-bottom: 7px; }
+      .trip-picker-trigger { min-height: 48px; padding: 10px 12px; font-size: 16px; }
+      .trip-picker-search { min-height: 44px; font-size: 16px; }
+      .trip-picker.is-open .trip-picker-options { max-height: 180px; }
+      .trip-picker-options.is-mobile-overlay {
+        position: fixed;
+        z-index: 30;
+        top: var(--picker-top);
+        bottom: var(--picker-bottom);
+        left: var(--picker-left);
+        width: var(--picker-width);
+        margin: 0;
+        -webkit-overflow-scrolling: touch;
+      }
+      .trip-picker.is-open .trip-picker-options.is-mobile-overlay {
+        max-height: var(--picker-max-height);
+        margin: 0;
+      }
       .trip-modes { margin-bottom: 8px; }
-      .mode { min-height: 36px; padding: 7px 4px; font-size: 12px; }
-      .trip-go { min-height: 40px; padding: 10px; font-size: 14px; }
+      .mode { min-height: 44px; padding: 8px 4px; font-size: 12px; }
+      .trip-go { min-height: 44px; padding: 10px; font-size: 14px; }
       .trip-result { margin-top: 10px; }
       .trip-steps { max-height: 80px; font-size: 13px; }
 
       .readout { display: none; }
 
       .radio {
-        top: calc(126px + env(safe-area-inset-top));
-        right: 10px;
-        left: auto;
+        top: calc(74px + env(safe-area-inset-top));
+        right: max(58px, calc(50px + env(safe-area-inset-right)));
         bottom: auto;
         max-width: none;
         padding: 4px;
         gap: 0;
         border-radius: 50%;
       }
-      .radio-play { width: 36px; height: 36px; }
+      .radio-play { width: 40px; height: 40px; }
       .radio-meta, .radio-eq { display: none; }
 
       .life {
@@ -1101,23 +1546,28 @@
       }
 
       .brand { gap: 4px; }
+      .brand-marks { gap: 3px; }
       .brand img { height: 16px; }
-      .brand img + img { height: 18px; }
+      .brand-marks img + img { height: 18px; }
       .brand-name { font-size: 11px; }
-      .brand-sub { font-size: 11px; }
-      .topbar-actions { gap: 2px; }
-      .pill { min-height: 34px; padding: 4px 7px; font-size: 11px; }
+      .brand-name { gap: 4px; }
+      .brand-project { padding: 2px 4px; font-size: 8px; }
+      .brand-sub { display: none; }
+      .pill { min-height: 40px; padding: 5px 7px; font-size: 11px; }
 
       .trip {
-        right: 6px;
+        right: max(6px, env(safe-area-inset-right));
         left: 6px;
+        bottom: max(6px, env(safe-area-inset-bottom));
         padding: 8px;
       }
 
+      .trip-titlebar { top: -8px; margin: -8px -8px 8px; padding: 8px; }
       .trip-head { font-size: 13px; }
-      .trip select { margin-bottom: 6px; }
-      .mode { min-height: 34px; }
-      .trip-go { min-height: 38px; }
+      .trip-picker { margin-bottom: 6px; }
+      .trip-toggle, .trip-reset-bearing { width: 44px; height: 44px; }
+      .mode { min-height: 44px; }
+      .trip-go { min-height: 44px; }
       .building-initial-marker { min-width: 18px; padding: 1px 4px; font-size: 8px; }
     }
 
@@ -1126,100 +1576,179 @@
       .deck { display: none; }
       #arrival.is-gone { transition-duration: 0.2s; }
       .topbar, .readout { transform: none; }
+      .radio-play svg { transition: none; transform: none; }
+      .map-controls-dock, .topbar-menu, .controls-icon-line { transition: none; }
+      .trip, .trip-content, .trip-titlebar, .trip-head, .trip-summary, .trip-toggle svg { transition: none; }
+      .trip-picker-options, .trip-picker-chevron { transition: none; }
+      .trip-picker-list { transition: none; }
+      button:not(:disabled):hover:not(:active),
+      .pill:hover:not(:active),
+      .life-link:hover:not(:active),
+      .life-go:hover:not(:active) { transform: none; }
     }
   </style>
 </head>
 <body>
 
   <div id="map" role="application" aria-label="Mapbox 3D view of the RIT campus"></div>
-  <div class="map-data-attribution">
-    Building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
-  </div>
-
-  <!-- ── Chrome ─────────────────────────────────────────────────── -->
-  <div class="prototype-strip" id="prototype-strip">
-    <div class="prototype-line">
-      <span class="prototype-badge">PROTOTYPE v0.9</span>
-      <span>NSBEMAPS / Experimental Campus Cartography / Rochester Institute of Technology</span>
-    </div>
-    <span class="prototype-context">RIT CAMPUS · 3D</span>
-  </div>
 
   <header class="topbar" id="topbar">
-    <div class="brand">
-      <img src="assets/nsbe_logo.svg" alt="" />
-      <img src="assets/rit_logo.svg" alt="" />
+    <a class="brand" href="hub.html" aria-label="NSBE RIT Chapter Hub" title="Chapter Hub">
+      <span class="brand-marks" aria-hidden="true">
+        <img src="assets/nsbe_logo.svg" alt="" />
+        <img src="assets/rit_logo.svg" alt="" />
+      </span>
       <div class="brand-copy">
-        <div class="brand-name">NSBE<span>MAPS</span></div>
+        <div class="brand-name">NSBE<span>MAPS</span><small class="brand-project">PR0JECT F0RF3ND</small></div>
         <div class="brand-sub">Rochester Institute of Technology Chapter</div>
+      </div>
+    </a>
+
+    <div class="topbar-credits" id="topbar-credits" role="group" aria-label="Map attribution">
+      <div class="map-data-attribution" title="Building data © OpenStreetMap contributors">
+        Building data <a href="https://www.openstreetmap.org/copyright" target="_blank"
+                         rel="noopener noreferrer" aria-label="OpenStreetMap contributors">© OSM</a>
       </div>
     </div>
 
-    <nav class="topbar-actions" id="topbar-actions">
-      <button class="pill" id="btn-life" aria-pressed="false">What's on</button>
+  </header>
+
+  <div class="map-controls-dock" id="map-controls-dock">
+    <button class="map-controls-toggle" id="btn-menu" type="button"
+            aria-label="Map controls" title="Map controls"
+            aria-expanded="false" aria-controls="topbar-menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path class="controls-icon-line" d="M4 7h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path class="controls-icon-line" d="M4 12h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path class="controls-icon-line" d="M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div class="topbar-menu" id="topbar-menu" role="group" aria-label="Additional map controls">
+      <button class="pill menu-zoom-control" id="btn-zoom-in" type="button" title="Zoom in">Zoom in</button>
+      <button class="pill menu-zoom-control" id="btn-zoom-out" type="button" title="Zoom out">Zoom out</button>
+      <button class="pill" id="btn-spin" aria-pressed="false" title="Orbit around the campus">Orbit</button>
+      <button class="pill" id="btn-perspective" aria-pressed="false" title="Toggle the 3D perspective">Perspective</button>
+      <button class="pill" id="btn-reset">Recenter</button>
+      <button class="pill" id="btn-life" aria-pressed="false">Events</button>
       <button class="pill" id="btn-tunnels" aria-pressed="false">Tunnels</button>
-      <button class="pill" id="btn-spin" aria-pressed="false" title="Rotate the campus">Rotate</button>
       <button class="pill" id="btn-daylight" aria-pressed="false">Day</button>
       <button class="pill" id="btn-satellite" aria-pressed="false" title="Toggle satellite imagery">Satellite</button>
       <button class="pill" id="btn-labels" aria-pressed="false">Labels</button>
-      <button class="pill" id="btn-reset">Recenter</button>
-      <a href="hub.html" class="pill pill-solid">Chapter Hub</a>
-    </nav>
-  </header>
+      <p class="controls-gesture-hint">
+        <span class="gesture-desktop">Drag to pan · scroll to zoom · right-drag to tilt</span>
+        <span class="gesture-mobile">Swipe for more · drag to pan · pinch to zoom · two-finger tilt</span>
+      </p>
+    </div>
+  </div>
 
   <!-- ── Trip ───────────────────────────────────────────────────── -->
   <aside class="trip" id="trip">
     <div class="trip-titlebar">
       <div class="trip-head">Where to?</div>
       <div class="trip-summary" id="trip-summary" aria-live="polite"></div>
-      <button class="trip-toggle" id="trip-toggle" type="button"
-              aria-controls="trip-content" aria-expanded="true">Minimize</button>
+      <div class="trip-title-controls">
+        <button class="trip-reset-bearing" id="trip-reset-bearing" type="button"
+                aria-label="Reset map bearing to north" title="Reset bearing to north">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+            <path d="m12 4 3.5 8.5L12 11l-3.5 1.5L12 4Z" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="trip-toggle" id="trip-toggle" type="button"
+                aria-controls="trip-content" aria-expanded="true"
+                aria-label="Minimize route planner" title="Minimize">
+          <svg class="icon-minimize" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="icon-expand" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3H3v3m10-3h-3m3 0v3M3 10v3h3m7-3v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="trip-content" id="trip-content">
-      <div class="trip-from" id="trip-from">
-        <span class="trip-dot"></span>
-        <span>From <b id="trip-origin">locating you…</b></span>
-        <button class="location-retry" id="location-retry" type="button"
-                aria-label="Retry location search" hidden>Retry</button>
-      </div>
+      <div class="trip-content-inner">
+        <div class="trip-from" id="trip-from">
+          <span class="trip-dot"></span>
+          <span>From <b id="trip-origin">locating you…</b></span>
+          <button class="location-retry" id="location-retry" type="button"
+                  aria-label="Retry location search" title="Retry location search" hidden>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.2 6A5.5 5.5 0 1 0 13.5 8M13.2 6V2.8M13.2 6H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
 
-      <label class="sr-only" for="trip-origin-select">Starting location</label>
-      <select id="trip-origin-select" hidden>
-        <option value="">Choose your starting location</option>
-      </select>
-
-      <label class="sr-only" for="trip-dest">Destination</label>
-      <select id="trip-dest">
-        <option value="">Choose a destination</option>
-      </select>
-
-      <div class="trip-modes" role="group" aria-label="How do you want to go?">
-        <button class="mode" id="mode-comfort" aria-pressed="true"
-                title="Stay inside: tunnels and corridors, for when it is cold">Inside</button>
-        <button class="mode" id="mode-best" aria-pressed="false"
-                title="A mix of inside and out">Balanced</button>
-      </div>
-
-      <button class="trip-go" id="trip-go" disabled>Find the way</button>
-
-      <div class="trip-result" id="trip-result">
-        <div class="trip-figures">
-          <div>
-            <div class="trip-fig-label">Walk</div>
-            <div class="trip-fig-value" id="trip-mins">—</div>
-          </div>
-          <div>
-            <div class="trip-fig-label">Distance</div>
-            <div class="trip-fig-value" id="trip-dist">—</div>
-          </div>
-          <div>
-            <div class="trip-fig-label">Outside</div>
-            <div class="trip-fig-value" id="trip-exposed">—</div>
+        <div class="trip-picker" id="trip-origin-picker" hidden>
+          <select id="trip-origin-select" hidden>
+            <option value="">Choose your starting location</option>
+          </select>
+          <button class="trip-picker-trigger" id="trip-origin-trigger" type="button"
+                  role="combobox" aria-label="Starting location" aria-haspopup="listbox"
+                  aria-expanded="false" aria-controls="trip-origin-options">
+            <span class="trip-picker-label">Choose your starting location</span>
+            <svg class="trip-picker-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="m3 5 4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="trip-picker-options" id="trip-origin-options" aria-hidden="true">
+            <input class="trip-picker-search" type="search" placeholder="Search starting locations"
+                   aria-label="Search starting locations" aria-controls="trip-origin-list" autocomplete="off" />
+            <div class="trip-picker-list" id="trip-origin-list" role="listbox"
+                 aria-label="Starting locations"></div>
+            <div class="trip-picker-empty" aria-live="polite" hidden>No locations match.</div>
           </div>
         </div>
-        <ol class="trip-steps" id="trip-steps"></ol>
-        <div class="trip-note" id="trip-note"></div>
+
+        <div class="trip-picker" id="trip-dest-picker">
+          <select id="trip-dest" hidden>
+            <option value="">Choose a destination</option>
+          </select>
+          <button class="trip-picker-trigger" id="trip-dest-trigger" type="button"
+                  role="combobox" aria-label="Destination" aria-haspopup="listbox"
+                  aria-expanded="false" aria-controls="trip-dest-options">
+            <span class="trip-picker-label">Choose a destination</span>
+            <svg class="trip-picker-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="m3 5 4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="trip-picker-options" id="trip-dest-options" aria-hidden="true">
+            <input class="trip-picker-search" type="search" placeholder="Search buildings and housing"
+                   aria-label="Search buildings and housing" aria-controls="trip-dest-list" autocomplete="off" />
+            <div class="trip-picker-list" id="trip-dest-list" role="listbox"
+                 aria-label="Destinations"></div>
+            <div class="trip-picker-empty" aria-live="polite" hidden>No locations match.</div>
+          </div>
+        </div>
+
+        <div class="trip-modes" role="group" aria-label="How do you want to go?">
+          <button class="mode" id="mode-comfort" aria-pressed="false"
+                  title="Use the campus tunnel and indoor route graph where mapped">Inside</button>
+          <button class="mode" id="mode-best" aria-pressed="true"
+                  title="Use Mapbox walking directions">Balanced</button>
+        </div>
+
+        <button class="trip-go" id="trip-go" disabled>Find route</button>
+
+        <div class="trip-result" id="trip-result">
+          <div class="trip-figures">
+            <div>
+              <div class="trip-fig-label">Walk</div>
+              <div class="trip-fig-value" id="trip-mins">—</div>
+            </div>
+            <div>
+              <div class="trip-fig-label">Distance</div>
+              <div class="trip-fig-value" id="trip-dist">—</div>
+            </div>
+            <div>
+              <div class="trip-fig-label">Outside</div>
+              <div class="trip-fig-value" id="trip-exposed">—</div>
+            </div>
+          </div>
+          <ol class="trip-steps" id="trip-steps"></ol>
+          <div class="trip-note" id="trip-note"></div>
+        </div>
       </div>
     </div>
   </aside>
@@ -1233,7 +1762,7 @@
   <!-- ── RIT CampusGroups events ────────────────────────────────── -->
   <aside class="life" id="life" aria-label="RIT events" hidden>
     <div class="life-top">
-      <div class="life-heading">What's on</div>
+      <div class="life-heading">Events</div>
       <button class="life-close" id="life-close" aria-label="Close">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>

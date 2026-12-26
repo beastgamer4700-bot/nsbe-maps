@@ -32,13 +32,17 @@ you 318 m fully exposed, or 579 m entirely under cover, and let you pick.
 
 - **277 building records** from OpenStreetMap, rendered as extruded 3D
   buildings with campus labels.
-- **A routing graph** of 40 nodes and 49 edges, surveyed on foot by students.
-  Every edge knows whether it is outdoors, indoors, a tunnel or a portal.
+- **A routing graph** joining the surveyed campus links with public-map
+  reconstructions of the west academic, east academic, and residence tunnels.
+  Map-derived steps are marked schematic in the route instructions.
 - **Mapbox GL JS styling** with a day/night Mapbox Standard toggle, plus
   app-owned route and tunnel overlays. Native POI, transit, and landmark
   icons are enabled where Mapbox's map data provides them.
-- **Three ways to travel**: shortest, balanced, or inside. Nine of eighteen
-  destinations take a genuinely different path when you ask to stay in.
+- **A searchable campus destination directory** built from named campus
+  buildings and RIT housing in the OpenStreetMap footprint data, alongside the
+  surveyed indoor graph destinations.
+- **Two walking routes**: Balanced uses Mapbox walking directions; Inside uses
+  the campus tunnel and indoor graph, with map-derived steps marked schematic.
 - **Your position** as a green dot that snaps to the nearest graph node.
 - **WITR 89.7**, the student station, streaming live.
 - **What's on** loads public RIT CampusGroups events and offers a route action
@@ -87,8 +91,7 @@ that host the site, including `localhost` for local development. This token
 is visible in the browser; restrict its allowed URLs in Mapbox and never use a
 secret `sk.` token in client code.
 
-Then open <http://localhost:8787/mapa3d.html> or
-<http://localhost:8787/index.html>.
+Then open <http://localhost:8787/mapa3d.html>.
 
 Geolocation needs a secure context, so the green dot works on `localhost` and
 on https, and nowhere else.
@@ -98,10 +101,8 @@ on https, and nowhere else.
 ```
 mapa3d.html            the 3D map — markup, styles, nothing else
 hub.html               the chapter hub: research, downloads, booking
-index.html             the Mapbox 2D campus map
 
 js/map3d.js            Mapbox map, overlays, panels, and boot
-js/mapbox-map.js       Mapbox-backed 2D map compatibility helpers
 js/mapbox-loader.js    shared Mapbox loader and token error handling
 js/mapbox-config.js    public Mapbox token configuration
 js/routing.js          Dijkstra over the campus graph, with the profiles
@@ -115,10 +116,11 @@ data/                  the campus graph and building footprints
 tools/                 fetch and validate the data
 ```
 
-Both pages use [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/). The 3D
-page uses Mapbox Standard, custom GeoJSON building extrusions, and Mapbox
-camera pitch and bearing controls. The 2D page provides Mapbox Standard and
-Satellite Streets basemaps.
+The map uses [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/), Mapbox
+Standard, the [Mapbox Directions API](https://docs.mapbox.com/api/navigation/directions/)
+for Balanced walking routes, custom GeoJSON building extrusions, and Mapbox
+camera pitch and bearing controls. Balanced route requests send the selected
+origin and destination coordinates to Mapbox.
 
 ## The data
 

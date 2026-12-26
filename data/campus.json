@@ -106,18 +106,7 @@
    ],
    "level": "Level B1 Sub-grade (-3.5m)",
    "ada": "Elevator Access Adjacent",
-   "reach": "SAU, Gannett, Gosnell, Eastman"
-  },
-  "portal_gannett": {
-   "id": "portal_gannett",
-   "name": "Portal 03: Gannett Hall North Portal",
-   "coords": [
-    43.08468,
-    -77.67655
-   ],
-   "level": "Level B1 Sub-grade (-3.5m)",
-   "ada": "Ramp & Freight Lift",
-   "reach": "Gannett, Gosnell, SAU"
+   "reach": "SAU and Eastman Hall academic east tunnels"
   },
   "portal_gosnell": {
    "id": "portal_gosnell",
@@ -128,7 +117,7 @@
    ],
    "level": "Level B1 Sub-grade (-3.5m)",
    "ada": "Elevator Bank Access",
-   "reach": "Gosnell, Gleason, Gannett"
+   "reach": "Gosnell, Wallace Library, Liberal Arts Hall, Gleason"
   },
   "portal_gleason": {
    "id": "portal_gleason",
@@ -139,18 +128,7 @@
    ],
    "level": "Level B1 Sub-grade (-3.5m)",
    "ada": "Elevator & Automatic Doors",
-   "reach": "Gleason, Gosnell, SAU, Dorms"
-  },
-  "portal_shed": {
-   "id": "portal_shed",
-   "name": "Portal 06: SHED Subterranean Atrium Portal",
-   "coords": [
-    43.08325,
-    -77.67655
-   ],
-   "level": "Level B1 Sub-grade (-3.5m)",
-   "ada": "Dual Glass Elevators",
-   "reach": "SHED, Wallace Library, SAU"
+   "reach": "Gleason, Wallace Library, Liberal Arts Hall, Gosnell"
   },
   "portal_dorms": {
    "id": "portal_dorms",
@@ -161,7 +139,7 @@
    ],
    "level": "Level B1 Sub-grade (-3.5m)",
    "ada": "Ramp & Passenger Elevator",
-   "reach": "Residence Quad, SAU, Academic Core"
+   "reach": "Grace Watson, Kate Gleason, Perry, Sol Heumann, Carlton Gibson halls"
   }
  },
  "INDOOR_CLASSROOMS": {
@@ -617,14 +595,6 @@
     ],
     "type": "portal"
    },
-   "portal_gannett": {
-    "name": "Portal 03: Gannett Hall North Portal",
-    "coords": [
-     43.08468,
-     -77.67655
-    ],
-    "type": "portal"
-   },
    "portal_gosnell": {
     "name": "Portal 04: Gosnell Science Basement Concourse",
     "coords": [
@@ -638,14 +608,6 @@
     "coords": [
      43.08432,
      -77.67865
-    ],
-    "type": "portal"
-   },
-   "portal_shed": {
-    "name": "Portal 06: SHED Subterranean Atrium Portal",
-    "coords": [
-     43.08325,
-     -77.67655
     ],
     "type": "portal"
    },
@@ -673,14 +635,6 @@
     ],
     "type": "tunnel"
    },
-   "tun_gannett_b1": {
-    "name": "Subterranean B1: Gannett Hall Artery",
-    "coords": [
-     43.08468,
-     -77.67655
-    ],
-    "type": "tunnel"
-   },
    "tun_gosnell_b1": {
     "name": "Subterranean B1: Gosnell Science Tunnel",
     "coords": [
@@ -697,27 +651,171 @@
     ],
     "type": "tunnel"
    },
-   "tun_shed_b1": {
-    "name": "Subterranean B1: SHED-Wallace Concourse",
+   "tun_wallace": {
+    "name": "Wallace Library tunnel junction",
     "coords": [
-     43.08325,
-     -77.67655
+     43.084043,
+     -77.676317
+    ],
+    "type": "tunnel"
+   },
+   "wallace": {
+    "name": "Wallace Library",
+    "coords": [
+     43.084043,
+     -77.676317
+    ],
+    "type": "building"
+   },
+   "tun_liberal_arts": {
+    "name": "Liberal Arts Hall tunnel junction",
+    "coords": [
+     43.08443,
+     -77.676445
+    ],
+    "type": "tunnel"
+   },
+   "liberal_arts": {
+    "name": "Liberal Arts Hall",
+    "coords": [
+     43.08443,
+     -77.676445
+    ],
+    "type": "building"
+   },
+   "slaughter": {
+    "name": "Louise Slaughter Hall",
+    "coords": [
+     43.085081,
+     -77.681962
+    ],
+    "type": "building"
+   },
+   "clark": {
+    "name": "George H. Clark Gymnasium",
+    "coords": [
+     43.08469,
+     -77.673915
+    ],
+    "type": "building"
+   },
+   "tun_clark": {
+    "name": "Clark Gymnasium tunnel junction",
+    "coords": [
+     43.08469,
+     -77.673915
+    ],
+    "type": "tunnel"
+   },
+   "ritter": {
+    "name": "Frank Ritter Arena",
+    "coords": [
+     43.085282,
+     -77.673634
+    ],
+    "type": "building"
+   },
+   "tun_ritter": {
+    "name": "Frank Ritter Arena tunnel junction",
+    "coords": [
+     43.085282,
+     -77.673634
+    ],
+    "type": "tunnel"
+   },
+   "schmitt": {
+    "name": "Schmitt Interfaith Center",
+    "coords": [
+     43.084036,
+     -77.673459
+    ],
+    "type": "building"
+   },
+   "tun_schmitt": {
+    "name": "Schmitt Interfaith Center tunnel junction",
+    "coords": [
+     43.084036,
+     -77.673459
     ],
     "type": "tunnel"
    },
    "tun_dorms_b1": {
-    "name": "Subterranean B1: East Campus Dorm Umbilical",
+    "name": "Grace Watson Hall residence tunnel entrance",
     "coords": [
      43.08408,
      -77.66855
     ],
     "type": "tunnel"
    },
-   "tun_artery_mid": {
-    "name": "Subterranean Central Pipeline Junction",
+   "grace_watson": {
+    "name": "Grace Watson Hall",
     "coords": [
-     43.08415,
-     -77.672
+     43.083835,
+     -77.668858
+    ],
+    "type": "building"
+   },
+   "kgh": {
+    "name": "Kate Gleason Hall",
+    "coords": [
+     43.084376,
+     -77.668096
+    ],
+    "type": "building"
+   },
+   "tun_kgh": {
+    "name": "Kate Gleason Hall residence tunnel junction",
+    "coords": [
+     43.084376,
+     -77.668096
+    ],
+    "type": "tunnel"
+   },
+   "perry": {
+    "name": "Fredericka Douglass Sprague Perry Hall",
+    "coords": [
+     43.084948,
+     -77.667461
+    ],
+    "type": "building"
+   },
+   "tun_perry": {
+    "name": "Perry Hall residence tunnel junction",
+    "coords": [
+     43.084948,
+     -77.667461
+    ],
+    "type": "tunnel"
+   },
+   "sol_heumann": {
+    "name": "Sol Heumann Hall",
+    "coords": [
+     43.085484,
+     -77.667216
+    ],
+    "type": "building"
+   },
+   "tun_sol_heumann": {
+    "name": "Sol Heumann Hall residence tunnel junction",
+    "coords": [
+     43.085484,
+     -77.667216
+    ],
+    "type": "tunnel"
+   },
+   "carlton_gibson": {
+    "name": "Carlton Gibson Hall",
+    "coords": [
+     43.085748,
+     -77.667607
+    ],
+    "type": "building"
+   },
+   "tun_carlton_gibson": {
+    "name": "Carlton Gibson Hall residence tunnel junction",
+    "coords": [
+     43.085748,
+     -77.667607
     ],
     "type": "tunnel"
    },
@@ -896,12 +994,6 @@
     "label": "SAU Crossroads interior corridor to portal"
    },
    {
-    "from": "gannett",
-    "to": "portal_gannett",
-    "type": "indoor",
-    "label": "Gannett Hall interior north corridor"
-   },
-   {
     "from": "gosnell",
     "to": "portal_gosnell",
     "type": "indoor",
@@ -912,12 +1004,6 @@
     "to": "portal_gleason",
     "type": "indoor",
     "label": "Gleason Hall engineering lobby to portal"
-   },
-   {
-    "from": "shed",
-    "to": "portal_shed",
-    "type": "indoor",
-    "label": "SHED glass atrium to portal"
    },
    {
     "from": "dorms",
@@ -938,12 +1024,6 @@
     "label": "SAU Crossroads Lower Concourse Stairs"
    },
    {
-    "from": "portal_gannett",
-    "to": "tun_gannett_b1",
-    "type": "portal",
-    "label": "Gannett Hall Sub-grade Ramp"
-   },
-   {
     "from": "portal_gosnell",
     "to": "tun_gosnell_b1",
     "type": "portal",
@@ -954,12 +1034,6 @@
     "to": "tun_gleason_b1",
     "type": "portal",
     "label": "Gleason Hall Engineering South Lift"
-   },
-   {
-    "from": "portal_shed",
-    "to": "tun_shed_b1",
-    "type": "portal",
-    "label": "SHED Glass Concourse Elevator"
    },
    {
     "from": "portal_dorms",
@@ -974,40 +1048,164 @@
     "label": "Gleason-Gosnell Heated Concourse"
    },
    {
-    "from": "tun_gosnell_b1",
-    "to": "tun_gannett_b1",
-    "type": "tunnel",
-    "label": "Gosnell-Gannett Central Corridor"
-   },
-   {
-    "from": "tun_gannett_b1",
-    "to": "tun_sau_b1",
-    "type": "tunnel",
-    "label": "Gannett-SAU Academic Subterranean Link"
-   },
-   {
-    "from": "tun_sau_b1",
-    "to": "tun_shed_b1",
-    "type": "tunnel",
-    "label": "SAU-SHED Underground Link"
-   },
-   {
     "from": "tun_sau_b1",
     "to": "tun_eastman_b1",
     "type": "tunnel",
     "label": "SAU-Eastman Administrative Tunnel"
    },
    {
-    "from": "tun_eastman_b1",
-    "to": "tun_artery_mid",
-    "type": "tunnel",
-    "label": "East Campus Heated Pipeline Segment 1"
+    "from": "wallace",
+    "to": "tun_wallace",
+    "type": "indoor",
+    "label": "Wallace Library lower-level tunnel entrance",
+    "approximate": true
    },
    {
-    "from": "tun_artery_mid",
-    "to": "tun_dorms_b1",
+    "from": "liberal_arts",
+    "to": "tun_liberal_arts",
+    "type": "indoor",
+    "label": "Liberal Arts Hall tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "tun_gleason_b1",
+    "to": "tun_liberal_arts",
     "type": "tunnel",
-    "label": "East Campus Heated Pipeline Segment 2 (Dorm Umbilical)"
+    "label": "West academic tunnel toward Liberal Arts Hall",
+    "approximate": true
+   },
+   {
+    "from": "tun_liberal_arts",
+    "to": "tun_wallace",
+    "type": "tunnel",
+    "label": "West academic tunnel toward Wallace Library",
+    "approximate": true
+   },
+   {
+    "from": "wallace",
+    "to": "sau",
+    "type": "outdoor",
+    "label": "Short outside connection between Wallace Library and SAU",
+    "approximate": true
+   },
+   {
+    "from": "slaughter",
+    "to": "golisano",
+    "type": "indoor",
+    "label": "Indoor connection from Golisano to Louise Slaughter Hall",
+    "approximate": true
+   },
+   {
+    "from": "clark",
+    "to": "tun_clark",
+    "type": "indoor",
+    "label": "Clark Gymnasium tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "ritter",
+    "to": "tun_ritter",
+    "type": "indoor",
+    "label": "Frank Ritter Arena tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "schmitt",
+    "to": "tun_schmitt",
+    "type": "indoor",
+    "label": "Schmitt Interfaith Center tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "tun_sau_b1",
+    "to": "tun_clark",
+    "type": "tunnel",
+    "label": "East academic tunnel toward Clark Gymnasium",
+    "approximate": true
+   },
+   {
+    "from": "tun_clark",
+    "to": "tun_ritter",
+    "type": "tunnel",
+    "label": "East academic tunnel toward Frank Ritter Arena",
+    "approximate": true
+   },
+   {
+    "from": "tun_sau_b1",
+    "to": "tun_schmitt",
+    "type": "tunnel",
+    "label": "East academic tunnel toward Schmitt Interfaith Center",
+    "approximate": true
+   },
+   {
+    "from": "tun_schmitt",
+    "to": "tun_eastman_b1",
+    "type": "tunnel",
+    "label": "East academic tunnel toward George Eastman Hall",
+    "approximate": true
+   },
+   {
+    "from": "grace_watson",
+    "to": "portal_dorms",
+    "type": "indoor",
+    "label": "Grace Watson Hall residence tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "kgh",
+    "to": "tun_kgh",
+    "type": "indoor",
+    "label": "Kate Gleason Hall residence tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "perry",
+    "to": "tun_perry",
+    "type": "indoor",
+    "label": "Perry Hall residence tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "sol_heumann",
+    "to": "tun_sol_heumann",
+    "type": "indoor",
+    "label": "Sol Heumann Hall residence tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "carlton_gibson",
+    "to": "tun_carlton_gibson",
+    "type": "indoor",
+    "label": "Carlton Gibson Hall residence tunnel entrance",
+    "approximate": true
+   },
+   {
+    "from": "tun_dorms_b1",
+    "to": "tun_kgh",
+    "type": "tunnel",
+    "label": "Residence tunnel toward Kate Gleason Hall",
+    "approximate": true
+   },
+   {
+    "from": "tun_kgh",
+    "to": "tun_perry",
+    "type": "tunnel",
+    "label": "Residence tunnel through the Perry Hall section",
+    "approximate": true
+   },
+   {
+    "from": "tun_perry",
+    "to": "tun_sol_heumann",
+    "type": "tunnel",
+    "label": "Residence tunnel toward Sol Heumann Hall",
+    "approximate": true
+   },
+   {
+    "from": "tun_sol_heumann",
+    "to": "tun_carlton_gibson",
+    "type": "tunnel",
+    "label": "Residence tunnel toward Carlton Gibson Hall",
+    "approximate": true
    },
    {
     "from": "gleason_1240",
@@ -1050,12 +1248,6 @@
     "to": "shed",
     "type": "indoor",
     "label": "SHED Floating Glass Staircase to Studio 2100"
-   },
-   {
-    "from": "shed_1020",
-    "to": "portal_shed",
-    "type": "indoor",
-    "label": "SHED Lower Atrium to Subterranean Portal"
    },
    {
     "from": "sau_1100",

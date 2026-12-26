@@ -41,6 +41,19 @@
   let map = null;
   let isSatelliteMode = false;
   let styleSwitching = false;
+  function moveMapCreditsToHeader() {
+    const credits = el('topbar-credits');
+    const logo = mapContainer.querySelector('.mapboxgl-ctrl-logo');
+    const attribution = mapContainer.querySelector('.mapboxgl-ctrl-attrib');
+    if (!logo || !attribution) {
+      console.error('Mapbox logo and attribution controls were not found.');
+      return;
+    }
+    attribution.classList.add('mapboxgl-compact');
+    credits.prepend(logo);
+    credits.append(attribution);
+  }
+
   function focusMap(center, zoom, animated) {
     map.flyTo({
       center,
@@ -116,7 +129,6 @@
   function land() {
     arrival.classList.add('is-gone');
     setTimeout(() => { arrival.style.display = 'none'; }, 1000);
-    el('prototype-strip').classList.add('is-in');
     el('topbar').classList.add('is-in');
     el('readout').classList.add('is-in');
     el('radio').classList.add('is-in');
@@ -506,11 +518,119 @@
   }
 
   /* ── Controls ─────────────────────────────────────────────────── */
+  function wireTopbarMenu() {
+    const controlsDock = el('map-controls-dock');
+    const toggle = el('btn-menu');
+    const menu = el('topbar-menu');
+    const trip = el('trip');
+    let transitionFrame = 0;
+
+    function updateMenuSpace(immediate = false) {
+      if (!window.matchMedia('(max-width: 720px)').matches) {
+        menu.style.removeProperty('--controls-menu-limit');
+        return;
+      }
+
+      const menuTop = controlsDock.getBoundingClientRect().bottom + 16;
+      const tripRect = trip.getBoundingClientRect();
+      const tripMaxHeight = parseFloat(getComputedStyle(trip).maxHeight);
+      const tripTop = trip.classList.contains('is-minimized') || !Number.isFinite(tripMaxHeight)
+        ? tripRect.top
+        : Math.min(tripRect.top, tripRect.bottom - tripMaxHeight);
+      const maxHeight = `${Math.max(0, Math.floor(tripTop - menuTop - 8))}px`;
+      if (menu.style.getPropertyValue('--controls-menu-limit') === maxHeight) return;
+      if (immediate) {
+        menu.style.setProperty('transition', 'none');
+        if (transitionFrame) cancelAnimationFrame(transitionFrame);
+      }
+      menu.style.setProperty('--controls-menu-limit', maxHeight);
+      if (immediate) {
+        transitionFrame = requestAnimationFrame(() => {
+          menu.style.removeProperty('transition');
+          transitionFrame = 0;
+        });
+      }
+    }
+
+    function setOpen(open) {
+      if (open) {
+        menu.scrollTop = 0;
+        updateMenuSpace();
+      }
+      toggle.setAttribute('aria-expanded', String(open));
+      controlsDock.classList.toggle('is-menu-open', open);
+      if (!open) {
+        menu.style.removeProperty('--controls-menu-limit');
+        menu.style.removeProperty('transition');
+        if (transitionFrame) cancelAnimationFrame(transitionFrame);
+        transitionFrame = 0;
+      }
+    }
+
+    toggle.addEventListener('click', () => {
+      setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    });
+
+    menu.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('button')) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('click', event => {
+      if (!controlsDock.contains(event.target)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (toggle.getAttribute('aria-expanded') === 'true') updateMenuSpace(true);
+    });
+
+    const tripResizeObserver = new ResizeObserver(() => {
+      if (toggle.getAttribute('aria-expanded') === 'true') updateMenuSpace(true);
+    });
+    tripResizeObserver.observe(trip);
+  }
+
   function wireControls() {
     el('btn-reset').addEventListener('click', () => {
       stopSpin();
       focusMap(RIT, 16.4, true);
     });
+
+    el('trip-reset-bearing').addEventListener('click', () => {
+      stopSpin();
+      map.rotateTo(0, { duration: reduced ? 0 : 700, essential: true });
+    });
+
+    el('btn-zoom-in').addEventListener('click', () => {
+      stopSpin();
+      map.zoomIn({ duration: reduced ? 0 : 350, essential: true });
+    });
+
+    el('btn-zoom-out').addEventListener('click', () => {
+      stopSpin();
+      map.zoomOut({ duration: reduced ? 0 : 350, essential: true });
+    });
+
+    const perspectiveButton = el('btn-perspective');
+    const updatePerspectiveState = () => {
+      perspectiveButton.setAttribute('aria-pressed', String(map.getPitch() > 25));
+    };
+    perspectiveButton.addEventListener('click', () => {
+      stopSpin();
+      const pitch = map.getPitch() > 25 ? 0 : 58;
+      perspectiveButton.setAttribute('aria-pressed', String(pitch > 25));
+      map.easeTo({ pitch, duration: reduced ? 0 : 700, essential: true });
+    });
+    map.on('pitchend', updatePerspectiveState);
+    map.on('moveend', updatePerspectiveState);
 
     const labels = el('btn-labels');
     labels.addEventListener('click', function () {
@@ -797,8 +917,9 @@
   let locator = null;
   let router = null;
   let originKey = null;       /* the graph node you are nearest to */
+  let originCoords = null;    /* [longitude, latitude] for Mapbox walking */
   let manualOriginKey = null;
-  let mode = 'comfort';       /* inside by default: this is Rochester */
+  let mode = 'best';          /* Mapbox walking is the normal route */
 
   /* Anything past this and you are not on the mapped part of campus, so
      routing from the nearest node would be a polite fiction. */
@@ -807,7 +928,7 @@
   function startLocator(campus) {
     const fromLine = el('trip-from');
     const originLabel = el('trip-origin');
-    const manualOrigin = el('trip-origin-select');
+    const manualOriginPicker = el('trip-origin-picker');
     const retryButton = el('location-retry');
 
     locator = new Locator(map, {
@@ -817,16 +938,17 @@
         retryButton.disabled = false;
 
         if (!manualOriginKey) {
+          originCoords = lngLat;
           if (snap.metres > SNAP_LIMIT_M) {
             originKey = null;
             fromLine.classList.remove('is-fixed');
             originLabel.textContent = 'off campus';
-            manualOrigin.hidden = false;
+            manualOriginPicker.hidden = false;
           } else {
             originKey = snap.key;
             fromLine.classList.add('is-fixed');
             originLabel.textContent = campus.CAMPUS_GRAPH.nodes[snap.key].name;
-            manualOrigin.hidden = true;
+            manualOriginPicker.hidden = true;
           }
         }
 
@@ -842,9 +964,10 @@
       onError: (msg) => {
         if (!manualOriginKey) {
           originKey = null;
+          originCoords = null;
           fromLine.classList.remove('is-fixed');
           originLabel.textContent = msg;
-          manualOrigin.hidden = false;
+          manualOriginPicker.hidden = false;
           retryButton.hidden = false;
           retryButton.disabled = false;
         }
@@ -856,6 +979,7 @@
       retryButton.hidden = true;
       retryButton.disabled = true;
       originKey = null;
+      originCoords = null;
       fromLine.classList.remove('is-fixed');
       originLabel.textContent = 'locating you…';
       refreshGo();
@@ -867,6 +991,210 @@
   }
 
   /* ── Trip planning ────────────────────────────────────────────── */
+  function wireTripPicker(select, pickerId, triggerId, optionsId) {
+    const picker = el(pickerId);
+    const trigger = el(triggerId);
+    const label = trigger.querySelector('.trip-picker-label');
+    const list = el(optionsId);
+    const optionList = list.querySelector('[role="listbox"]');
+    const search = list.querySelector('.trip-picker-search');
+    const empty = list.querySelector('.trip-picker-empty');
+    const placeholder = select.options[0]?.textContent.trim() || 'Choose a location';
+
+    function optionItems() {
+      return [...optionList.querySelectorAll('[role="option"]')].filter(option => !option.hidden);
+    }
+
+    function searchKey(value) {
+      return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+    }
+
+    function filterOptions(animate = false) {
+      const query = searchKey(search.value.trim());
+      const terms = query.split(/\s+/).filter(Boolean);
+      let shown = 0;
+      optionList.querySelectorAll('[role="option"]').forEach(option => {
+        const haystack = searchKey(option.textContent);
+        const matches = terms.every(term => haystack.includes(term));
+        option.hidden = !matches;
+        if (matches) shown++;
+      });
+      empty.hidden = shown > 0;
+      if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        optionList.classList.add('is-filtering');
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          optionList.classList.remove('is-filtering');
+        }));
+      }
+      if (trigger.getAttribute('aria-expanded') === 'true') positionMobileOptions();
+    }
+
+    function syncSelection() {
+      const selected = select.options[select.selectedIndex];
+      label.textContent = selected ? selected.textContent.trim() : placeholder;
+      optionItems().forEach(option => {
+        option.setAttribute('aria-selected', String(option.dataset.value === select.value));
+      });
+    }
+
+    function closePicker(returnFocus = false) {
+      picker.classList.remove('is-open');
+      trigger.setAttribute('aria-expanded', 'false');
+      list.setAttribute('aria-hidden', 'true');
+      search.value = '';
+      filterOptions();
+      if (returnFocus) trigger.focus();
+    }
+
+    function focusOption(index) {
+      const items = optionItems();
+      const item = items[Math.max(0, Math.min(index, items.length - 1))];
+      if (!item) return;
+      item.focus();
+      if (list.classList.contains('is-mobile-overlay')) {
+        const listRect = list.getBoundingClientRect();
+        const itemRect = item.getBoundingClientRect();
+        if (itemRect.top < listRect.top) list.scrollTop -= listRect.top - itemRect.top;
+        else if (itemRect.bottom > listRect.bottom) list.scrollTop += itemRect.bottom - listRect.bottom;
+      } else {
+        item.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function positionMobileOptions(revealTrigger = false) {
+      if (!window.matchMedia('(max-width: 720px)').matches) {
+        list.classList.remove('is-mobile-overlay');
+        return;
+      }
+      const trip = picker.closest('.trip');
+      if (revealTrigger && trip) {
+        const tripRect = trip.getBoundingClientRect();
+        const triggerRect = trigger.getBoundingClientRect();
+        const visibleTop = tripRect.top + 10;
+        const visibleBottom = tripRect.bottom - 10;
+        if (triggerRect.bottom > visibleBottom) {
+          trip.scrollTop += triggerRect.bottom - visibleBottom;
+        } else if (triggerRect.top < visibleTop) {
+          trip.scrollTop -= visibleTop - triggerRect.top;
+        }
+      }
+      const rect = trigger.getBoundingClientRect();
+      const gap = 8;
+      const edge = 12;
+      const below = window.innerHeight - rect.bottom - gap - edge;
+      const above = rect.top - gap - edge;
+      const opensUp = below < Math.min(list.scrollHeight, 180) && above > below;
+      const available = Math.max(80, opensUp ? above : below);
+      const width = Math.min(rect.width, window.innerWidth - edge * 2);
+      const left = Math.max(edge, Math.min(rect.left, window.innerWidth - width - edge));
+      const height = Math.min(180, list.scrollHeight, available);
+
+      list.style.setProperty('--picker-top', opensUp ? 'auto' : `${rect.bottom + gap}px`);
+      list.style.setProperty('--picker-bottom', opensUp ? `${window.innerHeight - rect.top + gap}px` : 'auto');
+      list.style.setProperty('--picker-left', `${left}px`);
+      list.style.setProperty('--picker-width', `${width}px`);
+      list.style.setProperty('--picker-max-height', `${height}px`);
+      list.classList.add('is-mobile-overlay');
+    }
+
+    function openPicker() {
+      positionMobileOptions(true);
+      picker.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+      list.setAttribute('aria-hidden', 'false');
+      search.value = '';
+      filterOptions();
+      requestAnimationFrame(() => search.focus({ preventScroll: true }));
+    }
+
+    function choose(value) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      closePicker(true);
+    }
+
+    [...select.options].forEach((option, index) => {
+      if (!option.value) return;
+      const item = document.createElement('div');
+      item.className = 'trip-option';
+      item.id = `${optionsId}-${index}`;
+      item.dataset.value = option.value;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.selected));
+      item.tabIndex = -1;
+      item.textContent = option.textContent.trim();
+      item.addEventListener('click', () => choose(option.value));
+      item.addEventListener('keydown', event => {
+        const items = optionItems();
+        const currentIndex = items.indexOf(item);
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          focusOption(currentIndex + 1);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          focusOption(currentIndex - 1);
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          focusOption(0);
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          focusOption(items.length - 1);
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          choose(option.dataset.value);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closePicker(true);
+        } else if (event.key === 'Tab') {
+          closePicker();
+        }
+      });
+      optionList.appendChild(item);
+    });
+
+    search.addEventListener('input', () => filterOptions(true));
+    search.addEventListener('keydown', event => {
+      const items = optionItems();
+      if (event.key === 'ArrowDown' && items.length) {
+        event.preventDefault();
+        focusOption(0);
+      } else if (event.key === 'ArrowUp' && items.length) {
+        event.preventDefault();
+        focusOption(items.length - 1);
+      } else if (event.key === 'Enter' && items.length) {
+        event.preventDefault();
+        choose(items[0].dataset.value);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closePicker(true);
+      } else if (event.key === 'Tab') {
+        closePicker();
+      }
+    });
+
+    trigger.addEventListener('click', () => {
+      if (trigger.getAttribute('aria-expanded') === 'true') closePicker();
+      else openPicker();
+    });
+    trigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openPicker();
+      } else if (event.key === 'Escape') {
+        closePicker();
+      }
+    });
+    select.addEventListener('change', syncSelection);
+    window.addEventListener('resize', () => {
+      if (trigger.getAttribute('aria-expanded') === 'true') positionMobileOptions();
+    });
+    document.addEventListener('click', event => {
+      if (!picker.contains(event.target)) closePicker();
+    });
+
+    syncSelection();
+  }
+
   function wireTrip(campus) {
     router = new Router(campus.CAMPUS_GRAPH);
 
@@ -881,30 +1209,69 @@
     function setTripMinimized(minimized) {
       trip.classList.toggle('is-minimized', minimized);
       tripToggle.setAttribute('aria-expanded', String(!minimized));
-      tripToggle.textContent = minimized ? 'Edit route' : 'Minimize';
+      tripToggle.setAttribute('aria-label', minimized ? 'Expand route planner' : 'Minimize route planner');
+      tripToggle.title = minimized ? 'Expand route planner' : 'Minimize';
     }
 
-    /* Only named places — not every corridor junction in the graph. */
-    const locations = Object.keys(nodes)
+    /* Use the campus building footprints as the destination directory. The
+       named housing complexes extend beyond the academic core, so retain
+       only RIT housing families here rather than every nearby residence. */
+    const locationsByKey = new Map();
+    Object.keys(nodes)
       .filter(k => ['building', 'landmark', 'classroom'].includes(nodes[k].type))
-      .sort((a, b) => nodes[a].name.localeCompare(nodes[b].name));
+      .forEach(k => locationsByKey.set(k, { key: k, name: nodes[k].name, coords: nodes[k].coords }));
+    const normalizeLocationName = name => name
+      .replace(/\([^)]*\)/g, '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLocaleLowerCase();
+    const knownLocationNames = new Set(
+      [...locationsByKey.values()].map(location => normalizeLocationName(location.name))
+    );
+    (buildingExtrusionData?.features || []).forEach((feature, index) => {
+      const p = feature.properties || {};
+      const name = (p.name || '').trim();
+      const kind = (p.kind || '').toLowerCase();
+      if (!name) return;
+      const housing = /^(university commons|riverknoll apartments|global village|greek house)/i.test(name);
+      const campusBuilding = !housing &&
+        !/^(jefferson liquor|jefferson place)$/i.test(name) &&
+        !['residential', 'apartments', 'house', 'service', 'vacant', 'roof'].includes(kind);
+      if (!housing && !campusBuilding) return;
+      const normalizedName = normalizeLocationName(name);
+      if (knownLocationNames.has(normalizedName)) return;
+      const coords = buildingCenter(feature);
+      if (!coords) return;
+      const key = `osm-${feature.id || index}`;
+      locationsByKey.set(key, { key, name, coords: [coords[1], coords[0]] });
+      knownLocationNames.add(normalizedName);
+    });
+    const locations = [...locationsByKey.values()]
+      .sort((a, b) => a.name.localeCompare(b.name));
     [dest, manualOrigin].forEach(select => {
       locations.forEach(k => {
         const o = document.createElement('option');
-        o.value = k;
-        o.textContent = nodes[k].name;
+        o.value = k.key;
+        o.textContent = k.name;
+        o._location = k;
         select.appendChild(o);
       });
     });
 
+    wireTripPicker(manualOrigin, 'trip-origin-picker', 'trip-origin-trigger', 'trip-origin-options');
+    wireTripPicker(dest, 'trip-dest-picker', 'trip-dest-trigger', 'trip-dest-options');
+
     dest.addEventListener('change', refreshGo);
     manualOrigin.addEventListener('change', () => {
       manualOriginKey = manualOrigin.value || null;
-      originKey = manualOriginKey;
+      const pickedOrigin = locations.find(item => item.key === manualOriginKey);
+      originKey = nodes[manualOriginKey] ? manualOriginKey : null;
+      originCoords = pickedOrigin ? [pickedOrigin.coords[1], pickedOrigin.coords[0]] : null;
       if (manualOriginKey) {
         el('location-retry').hidden = true;
         el('trip-from').classList.add('is-fixed');
-        el('trip-origin').textContent = nodes[manualOriginKey].name;
+        el('trip-origin').textContent = pickedOrigin.name;
       } else {
         el('location-retry').hidden = false;
         el('trip-from').classList.remove('is-fixed');
@@ -929,8 +1296,8 @@
       setTripMinimized(!trip.classList.contains('is-minimized'));
     });
 
-    go.addEventListener('click', () => {
-      plot();
+    go.addEventListener('click', async () => {
+      await plot();
       const destinationName = dest.options[dest.selectedIndex].textContent.trim();
       tripSummary.textContent = `${destinationName} · ${el('trip-mins').textContent}`;
       setTripMinimized(true);
@@ -940,43 +1307,83 @@
 
   function refreshGo() {
     const dest = el('trip-dest').value;
-    el('trip-go').disabled = !(dest && originKey);
+    el('trip-go').disabled = !(dest && originCoords);
   }
 
-  function plot() {
+  async function plot() {
     const destKey = el('trip-dest').value;
-    if (!destKey || !originKey) return;
-
-    const result = router.route(originKey, destKey, mode);
+    if (!destKey || !originCoords) return;
     const box = el('trip-result');
+    const destination = [...el('trip-dest').options].find(option => option.value === destKey);
+    const location = destination && destination._location;
+    if (!location) return;
+
+    let result;
+    if (mode === 'comfort') {
+      if (!originKey || !router.nodes[destKey]) {
+        showRouteMessage('An indoor route is available only between places connected in the mapped tunnel graph.');
+        return;
+      }
+      result = router.route(originKey, destKey, 'comfort');
+    } else {
+      try {
+        const start = originCoords.join(',');
+        const end = [location.coords[1], location.coords[0]].join(',');
+        const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${start};${end}` +
+          `?geometries=geojson&overview=full&steps=true&access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        const route = data.routes && data.routes[0];
+        if (!response.ok || !route) throw new Error(data.message || 'No walking route found.');
+        result = {
+          minutes: Math.max(1, Math.round(route.duration / 60)),
+          metres: route.distance,
+          exposure: null,
+          coordinates: route.geometry.coordinates,
+          steps: route.legs.flatMap(leg => leg.steps.map(step => step.maneuver.instruction))
+        };
+      } catch (error) {
+        showRouteMessage(error.message || 'Walking directions could not be loaded.');
+        return;
+      }
+    }
 
     if (!result) {
-      box.classList.add('is-shown');
-      el('trip-steps').innerHTML = '';
-      el('trip-mins').textContent = '—';
-      el('trip-dist').textContent = '—';
-      el('trip-exposed').textContent = '—';
-      el('trip-note').textContent =
-        'No path between those two in the mapped graph yet.';
+      showRouteMessage('No path between those two in the mapped graph yet.');
       return;
     }
 
     el('trip-mins').textContent = result.minutes + ' min';
     el('trip-dist').textContent = Math.round(result.metres) + ' m';
-    el('trip-exposed').textContent = Math.round(result.exposure * 100) + '%';
+    el('trip-exposed').textContent = result.exposure == null
+      ? '—' : Math.round(result.exposure * 100) + '%';
 
-    const steps = router.describe(result);
-    el('trip-steps').innerHTML = steps.map(s => '<li>' + s + '</li>').join('');
+    const steps = result.steps || router.describe(result);
+    const list = el('trip-steps');
+    list.replaceChildren(...steps.map(text => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
 
     const notes = [];
-    if (result.portals) {
+    if (mode === 'comfort' && result.portals) {
       notes.push(result.portals + (result.portals === 1 ? ' portal' : ' portals') + ' on the way.');
     }
-    if (result.exposure === 0) notes.push('Entirely under cover.');
+    if (mode === 'comfort' && result.exposure === 0) notes.push('Entirely under cover.');
     el('trip-note').textContent = notes.join(' ');
 
     box.classList.add('is-shown');
     drawRoute(result);
+  }
+
+  function showRouteMessage(message) {
+    el('trip-steps').replaceChildren();
+    el('trip-mins').textContent = '—';
+    el('trip-dist').textContent = '—';
+    el('trip-exposed').textContent = '—';
+    el('trip-note').textContent = message;
+    el('trip-result').classList.add('is-shown');
   }
 
   let lastRoute = null;
@@ -997,14 +1404,29 @@
       }
     });
     map.addLayer({
+      id: 'campus-route-glow',
+      type: 'line',
+      source: 'campus-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#F76902',
+        'line-opacity': 0.42,
+        'line-width': 26,
+        'line-blur': 12,
+        'line-emissive-strength': 0.6
+      }
+    });
+    map.addLayer({
       id: 'campus-route-halo',
       type: 'line',
       source: 'campus-route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': isDay ? COLOUR.roadHaloDay : '#04120a',
-        'line-opacity': isDay ? 0.7 : 0.55,
-        'line-width': 10
+        'line-color': '#F76902',
+        'line-opacity': 0.68,
+        'line-width': 10,
+        'line-blur': 3,
+        'line-emissive-strength': 0.8
       }
     });
     map.addLayer({
@@ -1013,12 +1435,13 @@
       source: 'campus-route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': isDay ? COLOUR.hotDay : COLOUR.hot,
+        'line-color': '#F76902',
         'line-opacity': 1,
-        'line-width': 5
+        'line-width': 5,
+        'line-emissive-strength': 1
       }
     });
-    routeOverlays = ['campus-route-halo', 'campus-route-line'];
+    routeOverlays = ['campus-route-glow', 'campus-route-halo', 'campus-route-line'];
 
     if (refit !== false) {
       const bounds = result.coordinates.reduce(
@@ -1174,13 +1597,18 @@
 
   /* ── Boot ─────────────────────────────────────────────────────── */
   async function boot() {
+    wireTopbarMenu();
+
     try {
       await window.loadMapbox();
     } catch (error) {
       console.error('Mapbox GL JS failed to load:', error);
       window.showMapboxError(mapContainer, error);
       el('ro-sub').textContent = 'Configure Mapbox GL JS to load the campus map.';
-      ['btn-tunnels', 'btn-spin', 'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-go']
+      [
+        'btn-tunnels', 'btn-spin', 'btn-perspective', 'btn-zoom-in', 'btn-zoom-out',
+        'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-reset-bearing', 'trip-go'
+      ]
         .forEach(id => { el(id).disabled = true; });
       land();
       return;
@@ -1203,11 +1631,11 @@
           showLandmarkIconLabels: true
         }
       },
-      attributionControl: true,
+      attributionControl: false,
       antialias: true
     });
+    map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right');
     map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-    map.addControl(new mapboxgl.ScaleControl({ maxWidth: 120, unit: 'imperial' }), 'bottom-right');
 
     try {
       await new Promise((resolve, reject) => {
@@ -1235,12 +1663,16 @@
       console.error('Mapbox style failed to load:', error);
       window.showMapboxError(mapContainer, error);
       el('ro-sub').textContent = 'Check your Mapbox token and network connection.';
-      ['btn-tunnels', 'btn-spin', 'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-go']
+      [
+        'btn-tunnels', 'btn-spin', 'btn-perspective', 'btn-zoom-in', 'btn-zoom-out',
+        'btn-daylight', 'btn-satellite', 'btn-labels', 'btn-reset', 'trip-reset-bearing', 'trip-go'
+      ]
         .forEach(id => { el(id).disabled = true; });
       land();
       return;
     }
 
+    moveMapCreditsToHeader();
     map.on('error', event => console.error('Mapbox map error:', event.error));
     map.setConfigProperty('basemap', 'lightPreset', 'night');
     map.setConfigProperty('basemap', 'showPointOfInterestLabels', true);

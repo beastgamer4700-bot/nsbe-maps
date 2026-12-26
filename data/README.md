@@ -33,19 +33,32 @@ python3 tools/fetch_buildings.py
 
 ## `campus.json` — the routing graph
 
-**Source:** NSBE RIT Chapter #103, surveyed on foot
+**Sources:** NSBE RIT Chapter #103 on-foot survey; public RIT maps and campus
+navigation articles; OpenStreetMap building footprints for destination anchors
 **Licence:** MIT, with the rest of the project
 
-40 nodes and 49 edges. Every edge is tagged `outdoor`, `indoor`, `portal` or
-`tunnel`, which is what lets the router answer "get me there without going
-outside". 1.07 km of tunnel is digitised so far; the full network is about
-2.4 km, so there is real surveying left to do.
+The graph combines the original chapter routes with a conservative public-map
+reconstruction of the main west academic, east academic, and residence-hall
+tunnel branches. Every edge is tagged `outdoor`, `indoor`, `portal` or
+`tunnel`, which lets the router prefer sheltered links. Edges reconstructed
+from schematic maps are marked `approximate` and the route steps identify them
+as schematic; their center-to-center geometry is not an entrance-level survey.
+
+The reconstruction compares RIT's [campus map](https://www.rit.edu/admissions/sites/rit.edu.admissions/files/docs/Campus-Visit-Map.pdf),
+its [2025 student navigation article](https://www.rit.edu/admissions/blog/advice-getting-around-campus-quickly),
+the student-run [Reporter tunnel guide](https://reporter.rit.edu/5943/orientation-issue/surviving-the-campus-trek/),
+and a publicly posted [student tunnel schematic](https://vsmapping.weebly.com/blog/october-21st-2014).
+The accessible sources agree that the residence tunnel network is separate
+from the academic network and that short outdoor links remain between branches.
+RIT's detailed Facilities tunnel PDF redirects to an RIT login page, so it was
+not used.
 
 Also carries `FMS_BUILDINGS` (hand-traced polygons), `TUNNEL_PORTALS`,
 `INDOOR_CLASSROOMS` and `RIT_LOCATIONS`.
 
-This is the most valuable file in the repository and the hardest to replace.
-It was measured by students walking the tunnels.
+The original graph includes sections measured by students walking the tunnels.
+New schematic links are explicitly marked in the data and in route steps;
+they still need on-campus walking checks before they can be treated as exact.
 
 ---
 

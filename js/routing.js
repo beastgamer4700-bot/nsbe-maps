@@ -132,15 +132,17 @@
     let run = null;
 
     result.legs.forEach((e, i) => {
+      if (e.dist < 2 && e.type !== 'portal') return;
       const to = this.nodes[result.path[i + 1]];
       const kind = e.type;
 
-      if (run && run.kind === kind) {
+      const approximate = Boolean(e.approximate);
+      if (run && run.kind === kind && run.approximate === approximate) {
         run.metres += e.dist;
         run.to = to;
       } else {
         if (run) steps.push(run);
-        run = { kind, metres: e.dist, to, label: e.label };
+        run = { kind, metres: e.dist, to, label: e.label, approximate };
       }
     });
     if (run) steps.push(run);
@@ -148,11 +150,12 @@
     return steps.map(s => {
       const m = Math.round(s.metres);
       const where = s.to ? s.to.name : 'the next point';
+      const prefix = s.approximate ? 'Schematic route: ' : '';
       switch (s.kind) {
-        case 'tunnel':  return `Follow the tunnel ${m} m to ${where}.`;
-        case 'indoor':  return `Continue inside ${m} m to ${where}.`;
-        case 'portal':  return `Take the portal into ${where}.`;
-        default:        return `Walk outside ${m} m to ${where}.`;
+        case 'tunnel':  return `${prefix}follow the tunnel ${m} m to ${where}.`;
+        case 'indoor':  return `${prefix}continue inside ${m} m to ${where}.`;
+        case 'portal':  return `${prefix}take the portal into ${where}.`;
+        default:        return `${prefix}walk outside ${m} m to ${where}.`;
       }
     });
   };

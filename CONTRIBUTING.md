@@ -11,7 +11,8 @@ python3 -m http.server 8787
 ```
 
 Open <http://localhost:8787/mapa3d.html>. That is the whole setup. No build,
-no package manager, no keys.
+no package manager. The Mapbox public token is configured in
+`js/mapbox-config.js`.
 
 ## The shape of the thing
 
@@ -54,8 +55,9 @@ conversation with Facilities Management, and someone has to have it.
 ODbL, not a politeness.
 
 **Do not add a tracker.** No analytics, no pixels, no third-party scripts
-that watch people. The only location this app handles is the user's own, it
-never leaves their browser, and that should stay true.
+that watch people. The browser uses the user's location locally for the map
+marker and sends the selected origin and destination to Mapbox when Balanced
+walking directions are requested. Do not send location to any other service.
 
 ## Before you open a PR
 
