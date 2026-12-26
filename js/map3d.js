@@ -2055,16 +2055,17 @@
       casing: ['interpolate', ['linear'], ['zoom'], 12, 4.6, 14, 6.5, 16, 8.8, 18, 12],
       core: ['interpolate', ['linear'], ['zoom'], 12, 2.5, 14, 3.8, 16, 5.4, 18, 7.5]
     };
-    const extrusionBefore = map.getLayer('rit-building-extrusions') ? 'rit-building-extrusions' : undefined;
-    const addOutdoorLayer = layer => map.addLayer({ ...layer, slot: 'middle' }, extrusionBefore);
-    addOutdoorLayer({
+    // Keep route strokes in the Standard style's bottom slot. The campus
+    // extrusions live in middle, so buildings occlude the route in 3D.
+    const addRouteLayer = layer => map.addLayer({ ...layer, slot: 'bottom' });
+    addRouteLayer({
       id: 'campus-route-shadow', type: 'line', source: outdoorSource, layout: lineLayout,
       paint: {
         'line-color': '#3D1A05', 'line-opacity': 0.38,
         'line-blur': 2.4, 'line-width': widths.shadow
       }
     });
-    addOutdoorLayer({
+    addRouteLayer({
       id: 'campus-route-glow', type: 'line', source: outdoorSource, layout: lineLayout,
       paint: {
         'line-color': '#F76904', 'line-opacity': 0.3,
@@ -2072,11 +2073,11 @@
         'line-emissive-strength': 0.45
       }
     });
-    addOutdoorLayer({
+    addRouteLayer({
       id: 'campus-route-casing', type: 'line', source: outdoorSource, layout: lineLayout,
       paint: { 'line-color': '#8D3908', 'line-opacity': 0.98, 'line-width': widths.casing }
     });
-    addOutdoorLayer({
+    addRouteLayer({
       id: 'campus-route-core', type: 'line', source: outdoorSource, layout: lineLayout,
       paint: {
         'line-color': '#F76904',
@@ -2086,16 +2087,16 @@
     routeOverlays = ['campus-route-shadow', 'campus-route-glow', 'campus-route-casing', 'campus-route-core'];
 
     if (indoorData.features.length) {
-      map.addLayer({
-        id: 'campus-route-indoor-casing', type: 'line', source: indoorSource, slot: 'middle',
+      addRouteLayer({
+        id: 'campus-route-indoor-casing', type: 'line', source: indoorSource,
         layout: lineLayout,
         paint: {
           'line-color': '#8D3908', 'line-opacity': 0.38, 'line-width': widths.casing,
           'line-dasharray': [2, 2]
         }
       });
-      map.addLayer({
-        id: 'campus-route-indoor-core', type: 'line', source: indoorSource, slot: 'middle',
+      addRouteLayer({
+        id: 'campus-route-indoor-core', type: 'line', source: indoorSource,
         layout: lineLayout,
         paint: {
           'line-color': '#F76904', 'line-opacity': 0.58, 'line-width': widths.core,
