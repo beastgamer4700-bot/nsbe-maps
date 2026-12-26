@@ -2,16 +2,21 @@
   'use strict';
 
   global.loadMapbox = function () {
-    const token = String(global.MAPBOX_ACCESS_TOKEN || '').trim();
+    const isNative = document.documentElement.classList.contains('native-app');
+    const configuredToken = isNative
+      ? global.MAPBOX_NATIVE_ACCESS_TOKEN
+      : global.MAPBOX_WEB_ACCESS_TOKEN;
+    const token = String(configuredToken || '').trim();
     if (!token) {
       return Promise.reject(new Error(
-        'Set MAPBOX_ACCESS_TOKEN in js/mapbox-config.js to a public Mapbox access token.'
+        'Configure the public Mapbox web and mobile tokens before building this app.'
       ));
     }
     if (!global.mapboxgl || !global.mapboxgl.Map) {
       return Promise.reject(new Error('Mapbox GL JS did not load. Check the network connection.'));
     }
 
+    global.MAPBOX_ACCESS_TOKEN = token;
     global.mapboxgl.accessToken = token;
     return Promise.resolve(global.mapboxgl);
   };

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; upgrade-insecure-requests" />
   <title>NSBE RIT • Chapter Hub & Research Portal</title>
   <meta name="description" content="Research publications, offline campus mapping packages, appointment booking, and GIS CAD digitization for NSBE at Rochester Institute of Technology." />
 
@@ -1347,7 +1348,7 @@
           </div>
           <div class="card-footer">
             <span><span class="card-tag">Urban Mapping</span> · 5 min · Maya Thorne • GIS Lead</span>
-            <button class="card-action-btn" onclick="openReader('tunnels')">Read Paper</button>
+            <button class="card-action-btn" data-reader="tunnels">Read Paper</button>
           </div>
         </div>
 
@@ -1362,7 +1363,7 @@
           </div>
           <div class="card-footer">
             <span><span class="card-tag">Algorithms</span> · 8 min · Dev Committee • GCCIS</span>
-            <button class="card-action-btn" onclick="openReader('research')">Read Paper</button>
+            <button class="card-action-btn" data-reader="research">Read Paper</button>
           </div>
         </div>
 
@@ -1377,7 +1378,7 @@
           </div>
           <div class="card-footer">
             <span><span class="card-tag">Industry</span> · 4 min · Marcus Hayes • Telecom Chair</span>
-            <button class="card-action-btn" onclick="openReader('industry')">Read Brief</button>
+            <button class="card-action-btn" data-reader="industry">Read Brief</button>
           </div>
         </div>
 
@@ -1392,7 +1393,7 @@
           </div>
           <div class="card-footer">
             <span><span class="card-tag">Hardware</span> · 6 min · Elena Vance • Programs Chair</span>
-            <button class="card-action-btn" onclick="openReader('cleanroom')">Read Brief</button>
+            <button class="card-action-btn" data-reader="cleanroom">Read Brief</button>
           </div>
         </div>
       </div>
@@ -1421,27 +1422,27 @@
       </div>
 
       <div class="platform-grid" role="radiogroup" aria-label="Operating system package selector">
-        <div class="platform-card active" role="radio" aria-checked="true" tabindex="0" onclick="selectPlatform(this, 'macOS Universal', '48.2 MB', 'v0.9.4')">
+        <div class="platform-card active" role="radio" aria-checked="true" tabindex="0" data-platform="macOS Universal" data-size="48.2 MB" data-version="v0.9.4">
           <div class="platform-name">macOS</div>
           <div class="platform-meta">Dmg image • 48.2 MB</div>
         </div>
-        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" onclick="selectPlatform(this, 'Windows x64', '52.1 MB', 'v0.9.4')">
+        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" data-platform="Windows x64" data-size="52.1 MB" data-version="v0.9.4">
           <div class="platform-name">Windows</div>
           <div class="platform-meta">Msi package • 52.1 MB</div>
         </div>
-        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" onclick="selectPlatform(this, 'Linux x64', '45.8 MB', 'v0.9.4')">
+        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" data-platform="Linux x64" data-size="45.8 MB" data-version="v0.9.4">
           <div class="platform-name">Linux</div>
           <div class="platform-meta">Binary bundle • 45.8 MB</div>
         </div>
-        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" onclick="selectPlatform(this, 'iOS TestFlight', '38.0 MB', 'v0.9.2')">
+        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" data-platform="iOS TestFlight" data-size="38.0 MB" data-version="v0.9.2">
           <div class="platform-name">iOS</div>
           <div class="platform-meta">Beta build • 38.0 MB</div>
         </div>
-        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" onclick="selectPlatform(this, 'Android APK', '34.5 MB', 'v0.9.2')">
+        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" data-platform="Android APK" data-size="34.5 MB" data-version="v0.9.2">
           <div class="platform-name">Android</div>
           <div class="platform-meta">Apk package • 34.5 MB</div>
         </div>
-        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" onclick="selectPlatform(this, 'GeoJSON Data', '3.4 MB', 'v1.0')">
+        <div class="platform-card" role="radio" aria-checked="false" tabindex="0" data-platform="GeoJSON Data" data-size="3.4 MB" data-version="v1.0">
           <div class="platform-name">GIS Data</div>
           <div class="platform-meta">Geojson bundle • 3.4 MB</div>
         </div>
@@ -1463,7 +1464,7 @@
           </div>
         </div>
 
-        <button class="primary-download-btn" id="primaryDownloadBtn" onclick="executeDownload()">
+        <button class="primary-download-btn" id="primaryDownloadBtn">
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           <span id="downloadBtnLabel">Download macOS Universal Package</span>
         </button>
@@ -1484,12 +1485,12 @@
         <div class="form-col">
           <div>
             <label class="form-label" for="userName">Full Name</label>
-            <input type="text" id="userName" class="form-input" placeholder="Marcus Vance" oninput="clearFormError()" />
+            <input type="text" id="userName" class="form-input" placeholder="Marcus Vance" maxlength="100" autocomplete="name" />
           </div>
 
           <div>
             <label class="form-label" for="userEmail">RIT Email Address</label>
-            <input type="email" id="userEmail" class="form-input" placeholder="username@rit.edu" oninput="clearFormError()" />
+            <input type="email" id="userEmail" class="form-input" placeholder="username@rit.edu" maxlength="254" autocomplete="email" />
           </div>
 
           <div>
@@ -1507,10 +1508,10 @@
           <div>
             <label class="form-label">Meeting Slot (Kate Gleason Hall)</label>
             <div class="slots-grid" role="radiogroup" aria-label="Available meeting times">
-              <div class="slot-pill active" role="radio" aria-checked="true" tabindex="0" onclick="selectSlot(this)">Wed 10:30 AM</div>
-              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0" onclick="selectSlot(this)">Wed 01:15 PM</div>
-              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0" onclick="selectSlot(this)">Thu 03:45 PM</div>
-              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0" onclick="selectSlot(this)">Fri 05:30 PM</div>
+              <div class="slot-pill active" role="radio" aria-checked="true" tabindex="0">Wed 10:30 AM</div>
+              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0">Wed 01:15 PM</div>
+              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0">Thu 03:45 PM</div>
+              <div class="slot-pill" role="radio" aria-checked="false" tabindex="0">Fri 05:30 PM</div>
             </div>
           </div>
 
@@ -1525,7 +1526,7 @@
 
           <div id="formErrorMsg" class="form-error-feedback" role="alert">Please enter your name and RIT email.</div>
 
-          <button class="primary-download-btn" id="confirmApptBtn" onclick="confirmAppointment()">
+          <button class="primary-download-btn" id="confirmApptBtn">
             <span>Reserve Consultation Slot</span>
           </button>
 
@@ -1639,9 +1640,9 @@
   </main>
 
   <!-- MODAL: ARTICLE READER -->
-  <div class="modal-overlay" id="articleReaderModal" onclick="closeReaderOnBackdrop(event)" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+  <div class="modal-overlay" id="articleReaderModal" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
     <div class="reader-window">
-      <button class="reader-close-btn" onclick="closeReader()" aria-label="Close article">
+      <button class="reader-close-btn" data-close-reader aria-label="Close article">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
 
@@ -1657,7 +1658,7 @@
       <div class="reader-body" id="readerBody"></div>
 
       <div style="margin-top: 24px; padding-top: 16px; display: flex; justify-content: flex-end;">
-        <button class="primary-download-btn" style="width: auto; padding: 8px 20px;" onclick="closeReader()">
+        <button class="primary-download-btn" data-close-reader style="width: auto; padding: 8px 20px;">
           <span>Close Reader</span>
         </button>
       </div>
@@ -1675,304 +1676,6 @@
     </div>
   </footer>
 
-  <script>
-    const ARTICLES = {
-      tunnels: {
-        title: "2.4 km of brick tunnels, mapped",
-        meta: "October 2026 • 5 min read • Official NSBE RIT Research",
-        quote: "RIT’s subterranean tunnel network is a thermal lifeline shielding students from sub-zero Rochester blizzards.",
-        takeaways: [
-          "2.4 km of heated subterranean concourses mapped with sub-meter coordinate precision.",
-          "Temperature contrast: -15°C outside vs +22°C inside concourses.",
-          "Integrated IoT sensor beacons provide density and accessibility metrics."
-        ],
-        body: "<p>During Rochester winter months, surface transit across the Quarter Mile exposes pedestrians to intense lake-effect wind chills. Built in 1968, RIT’s underground utility concourses connect residential dormitories with academic complexes.</p><br><p>NSBE student engineers surveyed the subterranean grid, cataloging seven key vertical portal shafts that link ground-level building atriums directly to heated basement corridors.</p>"
-      },
-      research: {
-        title: "Routing that weighs the elevator",
-        meta: "October 2026 • 8 min read • Technical Paper",
-        quote: "Accessibility requires optimizing for human comfort rather than raw geometric distance.",
-        takeaways: [
-          "Dijkstra graph weights adapted for ADA-compliant ramps, automated doors, and elevators.",
-          "Zero stair transitions for mobility-assisted users.",
-          "Validated across 40 campus topological nodes and 49 bidirectional edges."
-        ],
-        body: "<p>Standard algorithmic navigation computes shortest paths by minimizing Euclidean distance. However, for a student in a motorized wheelchair, a route through heated hallways is vastly superior to traversing icy surface brickways.</p><br><p>Our routing algorithm models edge penalties dynamically based on surface condition, elevator status, and climate exposure.</p>"
-      },
-      industry: {
-        title: "Live campus GIS",
-        meta: "October 2026 • 4 min read • Professional Brief",
-        quote: "Collegiate engineering leadership is accelerated when student chapters partner directly with industry pioneers.",
-        takeaways: [
-          "Partnership with Google Geo and Microsoft Azure engineering teams.",
-          "Integration of high-resolution satellite photography with Leaflet vector topology.",
-          "Mentorship and internship pathways established for NSBE scholars."
-        ],
-        body: "<p>Through a joint initiative with industry leaders, NSBE RIT students gained access to high-resolution aerial mapping telemetry, building a responsive spatial system tailored to collegiate life.</p>"
-      },
-      cleanroom: {
-        title: "Cleanroom microfabrication",
-        meta: "October 2026 • 6 min read • Lab Showcase",
-        quote: "Training future semiconductor engineers directly on the ground floor of Kate Gleason Hall.",
-        takeaways: [
-          "182,000 GSF engineering facility equipped with class 1000 microfabrication cleanrooms.",
-          "Undergraduate research in photolithography, wafer etching, and quantum silicon devices.",
-          "Direct talent pipeline to national semiconductor and nanotechnology initiatives."
-        ],
-        body: "<p>The Kate Gleason College of Engineering houses one of the premier university cleanrooms in the country. NSBE undergraduates work directly with faculty on CMOS fabrication and novel sensor development.</p>"
-      }
-    };
-
-    function openReader(key) {
-      const art = ARTICLES[key];
-      if (!art) return;
-      document.getElementById('readerTitle').innerText = art.title;
-      document.getElementById('readerMeta').innerText = art.meta;
-      document.getElementById('readerPullquote').innerText = `“${art.quote}”`;
-      document.getElementById('readerBody').innerHTML = art.body;
-      const takeawaysList = document.getElementById('readerTakeawaysList');
-      takeawaysList.innerHTML = art.takeaways.map(t => `<li>${t}</li>`).join('');
-      const modal = document.getElementById('articleReaderModal');
-      modal.classList.add('active');
-    }
-
-    function closeReader() {
-      const modal = document.getElementById('articleReaderModal');
-      modal.classList.remove('active');
-    }
-
-    function closeReaderOnBackdrop(e) {
-      if (e.target.id === 'articleReaderModal') {
-        closeReader();
-      }
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeReader();
-    });
-
-    let currentPlatform = 'macOS Universal';
-
-    function selectPlatform(el, name, size, version) {
-      document.querySelectorAll('.platform-card').forEach(c => {
-        c.classList.remove('active');
-        c.setAttribute('aria-checked', 'false');
-      });
-      el.classList.add('active');
-      el.setAttribute('aria-checked', 'true');
-      currentPlatform = name;
-      document.getElementById('activePlatformName').innerText = name;
-      document.getElementById('activePlatformSize').innerText = size;
-      document.getElementById('activePlatformVersion').innerText = version;
-      document.getElementById('downloadBtnLabel').innerText = `Download ${name} Package`;
-    }
-
-    function executeDownload() {
-      const btn = document.getElementById('primaryDownloadBtn');
-      const label = document.getElementById('downloadBtnLabel');
-      btn.classList.add('downloading');
-      label.innerText = `Preparing ${currentPlatform} bundle...`;
-
-      setTimeout(() => {
-        const mockData = {
-          package: "NSBEMAPS-Campus-Bundle",
-          version: "0.9.4",
-          platform: currentPlatform,
-          chapter: "NSBE RIT Chapter #103",
-          university: "Rochester Institute of Technology",
-          buildTimestamp: new Date().toISOString()
-        };
-
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(mockData, null, 2));
-        const a = document.createElement('a');
-        a.setAttribute("href", dataStr);
-        a.setAttribute("download", `NSBEMAPS-RIT-${currentPlatform.replace(/\s+/g, '-')}.json`);
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-
-        btn.classList.remove('downloading');
-        label.innerText = `Downloaded ${currentPlatform} Package`;
-        setTimeout(() => {
-          label.innerText = `Download ${currentPlatform} Package`;
-        }, 2200);
-      }, 400);
-    }
-
-    function selectSlot(el) {
-      document.querySelectorAll('.slot-pill').forEach(s => {
-        s.classList.remove('active');
-        s.setAttribute('aria-checked', 'false');
-      });
-      el.classList.add('active');
-      el.setAttribute('aria-checked', 'true');
-    }
-
-    function clearFormError() {
-      const err = document.getElementById('formErrorMsg');
-      if (err) err.style.display = 'none';
-    }
-
-    function confirmAppointment() {
-      const name = document.getElementById('userName').value.trim();
-      const email = document.getElementById('userEmail').value.trim();
-      const err = document.getElementById('formErrorMsg');
-
-      if (!name || !email) {
-        if (err) {
-          err.style.display = 'block';
-          err.innerText = "Please enter your name and RIT email address.";
-        }
-        return;
-      }
-
-      if (!email.includes('@')) {
-        if (err) {
-          err.style.display = 'block';
-          err.innerText = "Please enter a valid email address.";
-        }
-        return;
-      }
-
-      clearFormError();
-      const conf = 'NSBE-RIT-' + Math.floor(1000 + Math.random() * 9000);
-      document.getElementById('reservationDetails').innerText = `Folio ID: ${conf} • Student: ${name} (${email})`;
-      const card = document.getElementById('reservationNotice');
-      card.style.display = 'block';
-      setTimeout(() => card.classList.add('revealed'), 10);
-    }
-
-    /* ═══════════════════════════════════════════════════════════════
-       MOTION + CHAPTER NAVIGATION
-       ═══════════════════════════════════════════════════════════════ */
-    (function () {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      /* ── Mark every section's parts for a staggered reveal ───────── */
-      /* Done in JS so the markup stays clean and, more importantly, so the
-         page renders fully visible if this script never runs. */
-      document.querySelectorAll('.content-section').forEach(section => {
-        const header = section.querySelector('.section-header');
-        if (header) header.setAttribute('data-mask', '');
-
-        const items = section.querySelectorAll(
-          '.bento-card, .platform-card, .pipeline-step, .roster-card, .appointment-panel'
-        );
-        items.forEach((el, i) => {
-          el.setAttribute('data-rise', '');
-          /* 70ms between items: enough to read as a cascade, short enough
-             that the last item is not left waiting. */
-          el.style.setProperty('--rise-delay', Math.min(i * 70, 420) + 'ms');
-        });
-      });
-
-      /* Only now hide them — after the attributes exist, in one paint. */
-      document.documentElement.classList.add('js-motion');
-
-      const revealer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add('is-in');
-          revealer.unobserve(entry.target);   /* reveal once, never replay */
-        });
-      }, { rootMargin: '0px 0px -12% 0px', threshold: 0.1 });
-
-      const animated = [...document.querySelectorAll('[data-rise], [data-mask]')];
-
-      /* Anything already on screen at load reveals straight away, on the
-         next frame. Waiting for a scroll that never comes would leave the
-         headline invisible; waiting out a 1.6s observer callback would
-         leave the first screen blank while the reader is looking at it. */
-      const onScreenAtLoad = animated.filter(el => {
-        const r = el.getBoundingClientRect();
-        return r.top < window.innerHeight && r.bottom > 0;
-      });
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          onScreenAtLoad.forEach(el => el.classList.add('is-in'));
-        });
-      });
-
-      /* Everything else waits for the scroll. */
-      animated
-        .filter(el => !onScreenAtLoad.includes(el))
-        .forEach(el => revealer.observe(el));
-
-      /* Safety net: if anything is still hidden after the reveal window,
-         show it. A missing headline is far worse than a missed animation. */
-      setTimeout(() => {
-        animated.forEach(el => el.classList.add('is-in'));
-      }, 3000);
-
-      /* ── Chapter navigation: the nav reports where the reader is ── */
-      const navLinks = [...document.querySelectorAll('.nav-pill-btn')]
-        .filter(a => (a.getAttribute('href') || '').startsWith('#'));
-
-      const sections = navLinks
-        .map(a => document.querySelector(a.getAttribute('href')))
-        .filter(Boolean);
-
-      const progress = document.querySelector('.read-progress');
-
-      function setCurrent(id) {
-        navLinks.forEach(a => {
-          const match = a.getAttribute('href') === '#' + id;
-          /* aria-current carries the state; CSS reads it. No extra class,
-             and a screen reader gets the same information as the eye. */
-          if (match) a.setAttribute('aria-current', 'true');
-          else a.removeAttribute('aria-current');
-        });
-      }
-
-      /* The active chapter is the last one whose top has passed the
-         reading line (a third down the viewport). Using scroll position
-         rather than intersection avoids two sections both claiming the
-         nav when one is short. */
-      let ticking = false;
-      function onScroll() {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(() => {
-          const line = window.innerHeight / 3;
-          const max = document.documentElement.scrollHeight - window.innerHeight;
-
-          let current = null;
-          for (const s of sections) {
-            if (s.getBoundingClientRect().top <= line) current = s.id;
-          }
-
-          /* The last chapter is short enough that its top never crosses the
-             reading line before the page runs out of scroll. Once the reader
-             is at the bottom, they are in the last chapter by definition. */
-          if (max > 0 && window.scrollY >= max - 2 && sections.length) {
-            current = sections[sections.length - 1].id;
-          }
-
-          setCurrent(current);
-
-          if (progress) {
-            progress.style.setProperty('--progress', max > 0 ? window.scrollY / max : 0);
-          }
-          ticking = false;
-        });
-      }
-
-      window.addEventListener('scroll', onScroll, { passive: true });
-      window.addEventListener('resize', onScroll, { passive: true });
-      onScroll();
-
-      /* Anchor clicks: honour reduced-motion by jumping instead of gliding. */
-      navLinks.forEach(a => {
-        a.addEventListener('click', e => {
-          const target = document.querySelector(a.getAttribute('href'));
-          if (!target) return;
-          e.preventDefault();
-          target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-          history.replaceState(null, '', a.getAttribute('href'));
-        });
-      });
-    })();
-  </script>
+  <script src="js/hub.js" defer></script>
 </body>
 </html>

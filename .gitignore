@@ -17,4 +17,21 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+.claude/
+expo-app/.claude/
 node_modules/
+www/
+dist/
+js/mapbox-config.generated.js
+ios/App/Pods/
+android/.gradle/
+
+# Environment files and release signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
+*.keystore
+*.jks

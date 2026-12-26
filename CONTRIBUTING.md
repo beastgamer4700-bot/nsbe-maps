@@ -7,12 +7,15 @@ or at RIT, to send a patch.
 ## Getting it running
 
 ```bash
+export MAPBOX_WEB_ACCESS_TOKEN=pk.your_web_token
+export MAPBOX_NATIVE_ACCESS_TOKEN=pk.your_native_token
+npm run build
 python3 -m http.server 8787
 ```
 
-Open <http://localhost:8787/mapa3d.html>. That is the whole setup. No build,
-no package manager. The Mapbox public token is configured in
-`js/mapbox-config.js`.
+Open <http://localhost:8787/mapa3d.html>. Keep both tokens public (`pk.*`),
+use separate tokens for web and Capacitor, and never commit the generated
+`js/mapbox-config.generated.js` file.
 
 ## The shape of the thing
 

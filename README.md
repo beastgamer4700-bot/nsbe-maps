@@ -76,8 +76,8 @@ the line shatters, and the pieces fly out to exactly where the tunnels are.
 
 ## Running it
 
-The site is static and has no build step. Both map views require a Mapbox
-public access token.
+The site is static. The web map and Capacitor app each require a Mapbox public
+access token.
 
 ```bash
 git clone https://github.com/<owner>/nsbe-maps.git
@@ -85,11 +85,19 @@ cd nsbe-maps
 python3 -m http.server 8787
 ```
 
-Before opening the site, set `MAPBOX_ACCESS_TOKEN` in `js/mapbox-config.js` to
-a public Mapbox token (a `pk.` token) with URL restrictions for the domains
-that host the site, including `localhost` for local development. This token
-is visible in the browser; restrict its allowed URLs in Mapbox and never use a
-secret `sk.` token in client code.
+Before building, provide `MAPBOX_WEB_ACCESS_TOKEN` and
+`MAPBOX_NATIVE_ACCESS_TOKEN` in the shell or hosting environment, then run
+`npm run build`. Both values must be public `pk.*` tokens. The build writes
+them into ignored `js/mapbox-config.generated.js`, which is public runtime
+configuration and must not be committed.
+
+Use a separate web token with URL restrictions for the production web domain
+and local development origins. Use a separate minimal-scope public token for
+the Capacitor WebView. Mapbox URL restrictions depend on HTTP referrer headers
+and are not compatible with Mapbox native SDK requests; this app uses Mapbox
+GL JS in a WebView, and Mapbox does not provide a bundle-ID restriction for
+that GL JS token. Treat the native token as public and monitor/rotate it.
+Never use a secret `sk.*` token in client code.
 
 Then open <http://localhost:8787/mapa3d.html>.
 
@@ -104,7 +112,9 @@ hub.html               the chapter hub: research, downloads, booking
 
 js/map3d.js            Mapbox map, overlays, panels, and boot
 js/mapbox-loader.js    shared Mapbox loader and token error handling
-js/mapbox-config.js    public Mapbox token configuration
+js/mapbox-config.js    safe empty token defaults
+js/mapbox-config.generated.js  ignored build-time public token values
+js/hub.js              article reader and hub interactions
 js/routing.js          Dijkstra over the campus graph, with the profiles
 js/locator.js          the GPS dot, and the tiger it becomes
 js/campuslife.js       live events from RIT CampusGroups
@@ -134,6 +144,71 @@ work; and the What's on panel loads current public events directly from RIT
 CampusGroups. Events matched by location name, building code, or known campus
 abbreviation receive a GO action. The older `campus_life.json` sample data is
 fictional and unused.
+
+## Mobile app
+
+### Run with Expo Go
+
+The Expo Go project lives in [`expo-app/`](expo-app/). It bundles the current
+campus map HTML, scripts, logos, and campus data into a native WebView, and
+shows an app-branded loading and connection error screen. Map tiles and live
+events still need network access. Start Metro with:
+
+```sh
+cd expo-app
+npm start
+```
+
+Scan the terminal QR code with Expo Go on a phone, or press `i` to open the iOS
+simulator when Expo Go is installed there. For live editing over Wi-Fi, start
+the source preview server from the repository root in one terminal:
+
+```sh
+npm run dev:mobile
+```
+
+Copy the printed Mac Wi-Fi URL, then start Expo with that URL in another
+terminal (replace the example address with the printed one):
+
+```sh
+cd expo-app
+EXPO_PUBLIC_MAP_URL=http://192.168.1.42:4173 npm start -- --lan
+```
+
+Open the QR code in Expo Go. Changes to the source HTML, CSS, or JavaScript
+reload the WebView automatically. Both preview paths use the same
+`viewport-fit=cover` page and safe-area CSS; Expo's WebView disables automatic
+content inset adjustment to keep its viewport aligned with Capacitor.
+
+### Capacitor builds
+
+The site is wrapped with Capacitor for iOS and Android. Install Node.js, then
+run `npm install`. Set both Mapbox public token environment variables before
+running the sync command; it generates the web config, refreshes bundled
+website files, and removes any temporary dev server URL from Capacitor config:
+
+```sh
+npm run mobile:sync
+```
+
+Open the projects in Xcode or Android Studio with `npm run mobile:ios` or
+`npm run mobile:android`. These commands require Xcode for iOS and Android
+Studio with an installed Android SDK for Android. The app loads the 3D campus
+map from `mapa3d.html`; `scripts/prepare-mobile.mjs` stages the site into the
+Capacitor `www` directory. Set up signing and store metadata in the native IDE
+before publishing.
+
+For Capacitor live reload, run this at the repository root:
+
+```sh
+npm run mobile:live
+```
+
+It starts the LAN preview, sets Capacitor's temporary `server.url`, and syncs
+the iOS project. Keep the terminal running, then open `ios/App/App.xcworkspace`
+in Xcode and run the app on a phone connected to the same Wi-Fi. To return to a
+standalone build, stop the preview and run `npm run mobile:sync`; this removes
+the temporary URL and bundles the current static website into Capacitor.
 
 ## Contributing
 

@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "scripts": {
+    "configure:mapbox": "node scripts/configure-mapbox.mjs",
+    "build": "npm run configure:mapbox && node scripts/build-web.mjs",
+    "premobile:prepare": "npm run configure:mapbox",
+    "dev:mobile": "node scripts/mobile-server.mjs",
+    "mobile:live": "node scripts/mobile-live.mjs",
+    "mobile:prepare": "node scripts/prepare-mobile.mjs",
+    "mobile:sync": "node scripts/mobile-sync.mjs",
+    "mobile:ios": "npm run mobile:sync && cap open ios",
+    "mobile:android": "npm run mobile:sync && cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

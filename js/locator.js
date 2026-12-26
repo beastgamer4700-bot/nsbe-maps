@@ -143,6 +143,11 @@
     this.watch = navigator.geolocation.watchPosition(
       (pos) => {
         const lngLat = [pos.coords.longitude, pos.coords.latitude];
+        if (!Number.isFinite(lngLat[0]) || !Number.isFinite(lngLat[1])
+          || Math.abs(lngLat[0]) > 180 || Math.abs(lngLat[1]) > 90) {
+          this.fail('Location returned invalid coordinates.');
+          return;
+        }
         const first = !this.coords;
         this.coords = lngLat;
 
