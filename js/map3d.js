@@ -131,7 +131,9 @@
     setTimeout(() => { arrival.style.display = 'none'; }, 1000);
     el('topbar').classList.add('is-in');
     el('readout').classList.add('is-in');
+    el('trip').classList.add('is-in');
     el('radio').classList.add('is-in');
+    setTimeout(() => document.body.classList.add('is-settled'), 1600);
   }
 
   /* ── Buildings ────────────────────────────────────────────────── */
@@ -1302,7 +1304,6 @@
       tripSummary.textContent = `${destinationName} · ${el('trip-mins').textContent}`;
       setTripMinimized(true);
     });
-    el('trip').classList.add('is-in');
   }
 
   function refreshGo() {

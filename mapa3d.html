@@ -297,6 +297,21 @@
       transition: opacity 0.7s var(--ease-reveal), transform 0.7s var(--ease-reveal);
     }
 
+    .brand-marks, .brand-copy, .topbar-credits {
+      opacity: 0;
+      transform: translateY(-5px);
+      transition: opacity 0.45s var(--ease-smooth), transform 0.6s var(--ease-reveal);
+    }
+    .topbar.is-in .brand-marks,
+    .topbar.is-in .brand-copy,
+    .topbar.is-in .topbar-credits { opacity: 1; transform: none; }
+    .topbar.is-in .brand-marks { transition-delay: 0.1s; }
+    .topbar.is-in .brand-copy { transition-delay: 0.18s; }
+    .topbar.is-in .topbar-credits { transition-delay: 0.26s; }
+    body.is-settled .topbar.is-in .brand-marks,
+    body.is-settled .topbar.is-in .brand-copy,
+    body.is-settled .topbar.is-in .topbar-credits { transition-delay: 0s; }
+
     .brand {
       display: flex;
       align-items: center;
@@ -383,7 +398,9 @@
       opacity: 1;
       transform: none;
       pointer-events: auto;
+      transition-delay: 0.22s;
     }
+    body.is-settled .topbar.is-in + .map-controls-dock { transition-delay: 0s; }
 
     .map-controls-toggle {
       display: grid;
@@ -554,9 +571,21 @@
     .readout.is-in {
       opacity: 1;
       transform: none;
-      transition: opacity 0.8s var(--ease-reveal) 0.15s,
-                  transform 0.8s var(--ease-reveal) 0.15s;
+      transition: opacity 0.75s var(--ease-reveal) 0.18s,
+                  transform 0.75s var(--ease-reveal) 0.18s;
     }
+
+    .readout-title, .readout-sub {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.4s var(--ease-smooth), transform 0.55s var(--ease-reveal);
+    }
+    .readout.is-in .readout-title,
+    .readout.is-in .readout-sub { opacity: 1; transform: none; }
+    .readout.is-in .readout-title { transition-delay: 0.32s; }
+    .readout.is-in .readout-sub { transition-delay: 0.4s; }
+    body.is-settled .readout.is-in .readout-title,
+    body.is-settled .readout.is-in .readout-sub { transition-delay: 0s; }
 
     .readout-title {
       font-size: 16px;
@@ -729,13 +758,29 @@
     .trip.is-in {
       opacity: 1;
       transform: none;
-      transition: opacity 0.8s var(--ease-reveal) 0.25s,
-                  transform 0.8s var(--ease-reveal) 0.25s,
+      transition: opacity 0.8s var(--ease-reveal) 0.34s,
+                  transform 0.8s var(--ease-reveal) 0.34s,
                   padding 0.3s var(--ease-smooth),
                   background-color 0.3s var(--ease-smooth),
                   border-color 0.3s var(--ease-smooth),
                   box-shadow 0.3s var(--ease-smooth);
     }
+
+    .trip-titlebar, .trip-content-inner > * {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.42s var(--ease-smooth), transform 0.55s var(--ease-reveal);
+    }
+    .trip.is-in .trip-titlebar,
+    .trip.is-in .trip-content-inner > * { opacity: 1; transform: none; }
+    .trip.is-in .trip-titlebar { transition-delay: 0.42s; }
+    .trip.is-in .trip-content-inner > :nth-child(1) { transition-delay: 0.48s; }
+    .trip.is-in .trip-content-inner > :nth-child(2) { transition-delay: 0.56s; }
+    .trip.is-in .trip-content-inner > :nth-child(3) { transition-delay: 0.64s; }
+    .trip.is-in .trip-content-inner > :nth-child(4) { transition-delay: 0.72s; }
+    .trip.is-in .trip-content-inner > :nth-child(5) { transition-delay: 0.8s; }
+    body.is-settled .trip.is-in .trip-titlebar,
+    body.is-settled .trip.is-in .trip-content-inner > * { transition-delay: 0s; }
 
     .trip-titlebar {
       display: flex;
@@ -743,7 +788,9 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 14px;
-      transition: margin-bottom 0.3s var(--ease-smooth);
+      transition: margin-bottom 0.3s var(--ease-smooth),
+                  opacity 0.42s var(--ease-smooth),
+                  transform 0.55s var(--ease-reveal);
     }
 
     .trip-head {
@@ -1064,8 +1111,9 @@
       background-color: var(--nsbe-green);
       border-radius: var(--radius-pill);
       padding: 10px;
-      transition: background-color var(--dur-fast) var(--ease-smooth),
-                  transform var(--dur-press) var(--ease-smooth);
+      transition: opacity 0.42s var(--ease-smooth),
+                  background-color var(--dur-fast) var(--ease-smooth),
+                  transform 0.55s var(--ease-reveal);
     }
 
     .trip-go:hover { background-color: #00a844; }
@@ -1198,9 +1246,20 @@
     .radio.is-in {
       opacity: 1;
       transform: none;
-      transition: opacity 0.8s var(--ease-reveal) 0.3s,
-                  transform 0.8s var(--ease-reveal) 0.3s;
+      transition: opacity 0.8s var(--ease-reveal) 0.48s,
+                  transform 0.8s var(--ease-reveal) 0.48s;
     }
+
+    .radio-play, .radio-meta {
+      opacity: 0;
+      transform: translateY(5px) scale(0.97);
+      transition: opacity 0.42s var(--ease-smooth), transform 0.55s var(--ease-reveal);
+    }
+    .radio.is-in .radio-play, .radio.is-in .radio-meta { opacity: 1; transform: none; }
+    .radio.is-in .radio-play { transition-delay: 0.58s; }
+    .radio.is-in .radio-meta { transition-delay: 0.65s; }
+    body.is-settled .radio.is-in .radio-play,
+    body.is-settled .radio.is-in .radio-meta { transition-delay: 0s; }
 
     .radio-play {
       flex: 0 0 auto;
@@ -1212,8 +1271,9 @@
       color: var(--text-main);
       display: grid;
       place-items: center;
-      transition: background-color var(--dur-fast) var(--ease-smooth),
-                  transform var(--dur-press) var(--ease-smooth),
+      transition: opacity 0.42s var(--ease-smooth),
+                  background-color var(--dur-fast) var(--ease-smooth),
+                  transform 0.55s var(--ease-reveal),
                   border-color var(--dur-fast) var(--ease-smooth),
                   color var(--dur-fast) var(--ease-smooth);
     }
@@ -1575,7 +1635,10 @@
     @media (prefers-reduced-motion: reduce) {
       .deck { display: none; }
       #arrival.is-gone { transition-duration: 0.2s; }
-      .topbar, .readout { transform: none; }
+      .topbar, .readout, .radio, .trip, .map-controls-dock,
+      .brand-marks, .brand-copy, .topbar-credits,
+      .readout-title, .readout-sub, .trip-titlebar, .trip-content-inner > *,
+      .radio-play, .radio-meta { opacity: 1; transform: none; transition: none; }
       .radio-play svg { transition: none; transform: none; }
       .map-controls-dock, .topbar-menu, .controls-icon-line { transition: none; }
       .trip, .trip-content, .trip-titlebar, .trip-head, .trip-summary, .trip-toggle svg { transition: none; }
